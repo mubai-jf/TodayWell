@@ -4,6 +4,7 @@ import { useEntriesStore } from './stores/entries'
 import { useProfileStore } from './stores/profile'
 import { todayStr } from './lib/date'
 import { dailyQuote } from './lib/quotes'
+import { loadAccountState } from './lib/account'
 import CalendarView from './views/CalendarView.vue'
 import DayPanel from './views/DayPanel.vue'
 import LevelBadge from './components/LevelBadge.vue'
@@ -155,9 +156,15 @@ watch(
   },
 )
 
+async function openSettings() {
+  await loadAccountState()
+  showSettings.value = true
+}
+
 onMounted(() => {
   void store.init()
   void profileStore.init()
+  void loadAccountState()
   window.addEventListener('resize', onWindowResize)
   quoteTimer = window.setInterval(() => {
     const next = dailyQuote(todayStr())
@@ -227,7 +234,7 @@ onUnmounted(() => {
         <button class="navbtn" title="下个月" @click="store.nextMonth()">›</button>
         <button class="pill mint" @click="store.goToday()">回到今天</button>
       </div>
-      <button class="gear" title="设置" @click="showSettings = true">⚙</button>
+      <button class="gear" title="设置" @click="openSettings">⚙</button>
     </header>
 
     <main class="content">

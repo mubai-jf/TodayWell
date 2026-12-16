@@ -3,11 +3,11 @@ import { onMounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
 import { api } from '../api'
 import { doneIcon, setDoneIcon, type DoneIcon } from '../lib/prefs'
-import type { AccountState } from '../types'
+import { accountState, setAccountState } from '../lib/account'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
-const account = ref<AccountState>({ logged_in: false, phone: null, sync_enabled: false })
+const account = accountState
 const authOpen = ref(false)
 const authMode = ref<'login' | 'register'>('login')
 const authPhone = ref('')
@@ -35,7 +35,7 @@ async function toggleSync() {
   message.value = ''
   if (account.value.sync_enabled) {
     try {
-      account.value = await api.account.setSyncEnabled(false)
+      setAccountState(await api.account.setSyncEnabled(false))
     } catch (e) {
       message.value = translateAuthError(e)
     }
@@ -43,7 +43,7 @@ async function toggleSync() {
   }
   if (account.value.logged_in) {
     try {
-      account.value = await api.account.setSyncEnabled(true)
+      setAccountState(await api.account.setSyncEnabled(true))
     } catch (e) {
       message.value = translateAuthError(e)
     }
@@ -77,7 +77,7 @@ async function submitAuth() {
     } else {
       await api.account.login(phone, password)
     }
-    account.value = await api.account.setSyncEnabled(true)
+    setAccountState(await api.account.setSyncEnabled(true))
     authOpen.value = false
     message.value =
       authMode.value === 'register'
@@ -92,7 +92,7 @@ async function submitAuth() {
 
 async function logout() {
   try {
-    account.value = await api.account.logout()
+    setAccountState(await api.account.logout())
     message.value = '已退出登录'
   } catch (e) {
     message.value = translateAuthError(e)
@@ -135,7 +135,6 @@ onMounted(async () => {
   try {
     autostart.value = await api.autostart.get()
     widgetVisible.value = await api.settings.get<boolean>('widget_visible', false)
-    account.value = await api.account.state()
   } catch (e) {
     message.value = String(e)
   }
