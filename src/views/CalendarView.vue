@@ -439,14 +439,14 @@ function onCellClick(key: string, inMonth: boolean) {
   flex: none;
 }
 .cnt.todo {
-  background: #e1ecff;
-  color: #3f6fd8;
-  border-color: #b5d0ff;
+  background: #ffe6cc;
+  color: #b35c10;
+  border-color: #ffc999;
 }
 .cnt.note {
-  background: #eee6ff;
-  color: #7357c3;
-  border-color: #d2c2f8;
+  background: #f3e5d6;
+  color: #8a5a34;
+  border-color: #e2c8ad;
 }
 .legend {
   flex: none;
@@ -482,11 +482,11 @@ function onCellClick(key: string, inMonth: boolean) {
   border: 1px solid #b8e2cc;
 }
 .lg-todo {
-  background: #5b8def;
+  background: #f29b4b;
   border-radius: 50%;
 }
 .lg-note {
-  background: #8b6fd6;
+  background: #b0825f;
   border-radius: 50%;
 }
 .src {
