@@ -26,25 +26,32 @@ async function toggle() {
   open.value = !open.value
   if (!open.value) return
   const { h, m } = parts()
+  const now = new Date()
+  const targetH = h || pad2(now.getHours())
+  const targetM = m || pad2(now.getMinutes())
   await nextTick()
   if (hourList.value) {
-    const idx = h ? HOURS.indexOf(h) : 0
+    const idx = HOURS.indexOf(targetH)
     hourList.value.scrollTop = Math.max(0, idx) * ITEM_H
   }
   if (minuteList.value) {
-    const idx = m ? MINUTES.indexOf(m) : 0
+    const idx = MINUTES.indexOf(targetM)
     minuteList.value.scrollTop = Math.max(0, idx) * ITEM_H
   }
 }
 
 function pickHour(h: string) {
   const { m } = parts()
-  emit('update:modelValue', `${h}:${m || '00'}`)
+  const now = new Date()
+  const minute = m || pad2(now.getMinutes())
+  emit('update:modelValue', `${h}:${minute}`)
 }
 
 function pickMinute(m: string) {
   const { h } = parts()
-  emit('update:modelValue', `${h || '00'}:${m}`)
+  const now = new Date()
+  const hour = h || pad2(now.getHours())
+  emit('update:modelValue', `${hour}:${m}`)
 }
 
 function clear() {

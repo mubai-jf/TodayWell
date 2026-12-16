@@ -33,7 +33,7 @@ function currentTime(): string {
 
 const title = ref(props.entry?.title ?? '')
 const date = ref(props.entry?.date ?? props.date)
-const time = ref<string | null>(props.entry ? (props.entry.time ?? null) : currentTime())
+const time = ref<string | null>(props.entry ? (props.entry.time ?? null) : null)
 
 const reminderOn = ref(props.entry ? props.entry.reminder_at !== null : false)
 const initialReminder = props.entry?.reminder_at != null
