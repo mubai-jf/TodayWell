@@ -49,6 +49,21 @@ function onTimeHourChange() {
   if (timeHour.value && !timeMinute.value) timeMinute.value = '00'
 }
 
+function toggleReminder() {
+  const turningOn = !reminderOn.value
+  reminderOn.value = turningOn
+  if (turningOn) {
+    reminderDate.value = date.value
+    if (timeHour.value) {
+      reminderHour.value = timeHour.value
+      reminderMinute.value = timeMinute.value || '00'
+    } else {
+      reminderHour.value = '09'
+      reminderMinute.value = '00'
+    }
+  }
+}
+
 async function save() {
   const t = title.value.trim()
   if (!t) {
@@ -142,7 +157,7 @@ async function remove() {
             :class="{ on: reminderOn }"
             role="switch"
             :aria-checked="reminderOn"
-            @click="reminderOn = !reminderOn"
+            @click="toggleReminder"
           ></button>
           <template v-if="reminderOn">
             <div class="rem-date"><DatePickerField v-model="reminderDate" /></div>
