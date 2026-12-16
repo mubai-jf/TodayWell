@@ -156,7 +156,7 @@ onMounted(async () => {
     if (payload.kind === 'note') {
       editingNote.value = null
       noteModal.value = true
-    } else {
+    } else if (payload.kind === 'todo') {
       editingTodo.value = null
       todoModal.value = true
     }
