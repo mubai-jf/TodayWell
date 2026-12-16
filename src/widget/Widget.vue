@@ -131,6 +131,32 @@ function open(id?: string) {
   void api.widget.openMain(id)
 }
 
+let headerStart: { x: number; y: number; moved: boolean } | null = null
+
+function onHeaderMove(e: PointerEvent) {
+  if (!headerStart || headerStart.moved) return
+  if (Math.hypot(e.clientX - headerStart.x, e.clientY - headerStart.y) > 4) {
+    headerStart.moved = true
+    window.removeEventListener('pointermove', onHeaderMove)
+    void getCurrentWindow()
+      .startDragging()
+      .catch(() => {})
+  }
+}
+
+function onHeaderUp() {
+  window.removeEventListener('pointermove', onHeaderMove)
+  if (headerStart && !headerStart.moved) open()
+  headerStart = null
+}
+
+function onHeaderDown(e: PointerEvent) {
+  if (e.button !== 0) return
+  headerStart = { x: e.clientX, y: e.clientY, moved: false }
+  window.addEventListener('pointermove', onHeaderMove)
+  window.addEventListener('pointerup', onHeaderUp, { once: true })
+}
+
 function startResize(e: PointerEvent) {
   e.preventDefault()
   e.stopPropagation()
@@ -142,9 +168,9 @@ function startResize(e: PointerEvent) {
 
 <template>
   <div class="widget" data-tauri-drag-region @wheel="onWheel">
-    <div class="wh" data-tauri-drag-region>
-      <b @click="open()">今日事</b>
-      <span data-tauri-drag-region>{{ dateLabel }}</span>
+    <div class="wh" title="点击打开今日事，按住可拖动" @pointerdown="onHeaderDown">
+      <b>今日事</b>
+      <span>{{ dateLabel }}</span>
     </div>
     <div
       ref="listEl"
@@ -160,13 +186,13 @@ function startResize(e: PointerEvent) {
         <div v-show="!collapsed.overdue">
           <div v-for="e in overdue" :key="e.id" class="item">
             <button type="button" class="chk" aria-label="完成" @click.stop="toggleDone(e)"></button>
-            <button type="button" class="body" @click="open(e.id)">
+            <div class="body">
               <span class="t">{{ e.title }}</span>
               <span class="tag over">{{ overdueSourceLabel(e.date, today, e.time) }}</span>
               <span v-if="e.reminder_at !== null" class="rtag">
                 🔔 {{ reminderLabel(e.reminder_at, e.date) }}
               </span>
-            </button>
+            </div>
           </div>
         </div>
       </section>
@@ -179,13 +205,13 @@ function startResize(e: PointerEvent) {
         <div v-show="!collapsed.todo">
           <div v-for="e in pendingTodos" :key="e.id" class="item">
             <button type="button" class="chk" aria-label="完成" @click.stop="toggleDone(e)"></button>
-            <button type="button" class="body" @click="open(e.id)">
+            <div class="body">
               <span class="t">{{ e.title }}</span>
               <span v-if="e.time" class="tag">{{ e.time }}</span>
               <span v-if="e.reminder_at !== null" class="rtag">
                 🔔 {{ reminderLabel(e.reminder_at, e.date) }}
               </span>
-            </button>
+            </div>
           </div>
         </div>
       </section>
@@ -205,12 +231,12 @@ function startResize(e: PointerEvent) {
             >
               ✓
             </button>
-            <button type="button" class="body" @click="open(e.id)">
+            <div class="body">
               <span class="t">{{ e.title }}</span>
               <span v-if="e.reminder_at !== null" class="rtag">
                 🔔 {{ reminderLabel(e.reminder_at, e.date) }}
               </span>
-            </button>
+            </div>
           </div>
         </div>
       </section>
@@ -221,21 +247,15 @@ function startResize(e: PointerEvent) {
           备注<span class="gc">{{ notes.length }}</span>
         </button>
         <div v-show="!collapsed.note">
-          <button
-            v-for="e in notes"
-            :key="e.id"
-            type="button"
-            class="wnote"
-            @click="open(e.id)"
-          >
+          <div v-for="e in notes" :key="e.id" class="wnote">
             {{ e.content }}
-          </button>
+          </div>
         </div>
       </section>
 
       <p v-if="isEmpty" class="empty">今天还没有记录，轻松一下吧～</p>
     </div>
-    <div class="wfoot" @click="open()">今天也要好好爱自己</div>
+    <div class="wfoot">今天也要好好爱自己</div>
     <div class="resize-handle" title="拖动调整大小" @pointerdown="startResize"></div>
   </div>
 </template>
@@ -283,10 +303,11 @@ function startResize(e: PointerEvent) {
   align-items: center;
   margin-bottom: 4px;
   flex: none;
+  cursor: pointer;
+  user-select: none;
 }
 .wh b {
   font-size: 14px;
-  cursor: pointer;
 }
 .wh span {
   font-size: 11px;
@@ -430,14 +451,12 @@ function startResize(e: PointerEvent) {
   border: 1px solid #f2ece0;
   border-radius: 10px;
   padding: 7px 9px;
-  font-family: inherit;
   font-size: 12px;
   line-height: 1.55;
   color: #6e6b62;
   white-space: pre-wrap;
   word-break: break-word;
   margin-top: 5px;
-  cursor: pointer;
 }
 .empty {
   color: var(--muted);
@@ -454,6 +473,5 @@ function startResize(e: PointerEvent) {
   margin-top: 6px;
   border-top: 1px dashed #efe9dd;
   padding-top: 8px;
-  cursor: pointer;
 }
 </style>
