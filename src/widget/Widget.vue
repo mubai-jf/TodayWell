@@ -103,6 +103,7 @@ const isEmpty = computed(
 )
 
 onMounted(async () => {
+  document.addEventListener('contextmenu', onDocContextMenu)
   await load()
   unlisten = await api.entries.onChanged(() => {
     void load()
@@ -113,6 +114,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  document.removeEventListener('contextmenu', onDocContextMenu)
   unlisten?.()
   if (timer !== undefined) window.clearInterval(timer)
   if (scrollHideTimer !== undefined) window.clearTimeout(scrollHideTimer)
@@ -162,9 +164,10 @@ const addingKind = ref<'todo' | 'note' | null>(null)
 const quickText = ref('')
 const quickInput = ref<HTMLInputElement | null>(null)
 
-function openCtxMenu(e: MouseEvent) {
+function onDocContextMenu(e: MouseEvent) {
   e.preventDefault()
-  e.stopPropagation()
+  const target = e.target as Element | null
+  if (ctxMenu.value && target && target.closest && target.closest('.ctx-menu')) return
   const x = Math.max(8, Math.min(e.clientX, window.innerWidth - 148))
   const y = Math.max(8, Math.min(e.clientY, window.innerHeight - 96))
   ctxMenu.value = { x, y }
@@ -283,7 +286,7 @@ function startResize(e: PointerEvent) {
 </script>
 
 <template>
-  <div class="widget" data-tauri-drag-region @wheel="onWheel" @contextmenu="openCtxMenu">
+  <div class="widget" data-tauri-drag-region @wheel="onWheel">
     <div class="wh" title="点击打开今日事，按住可拖动" @pointerdown="onHeaderDown">
       <b>今日事</b>
       <span>{{ dateLabel }}</span>
@@ -428,17 +431,19 @@ function startResize(e: PointerEvent) {
     </div>
     <div class="wfoot">今天也要好好爱自己</div>
     <div class="resize-handle" title="拖动调整大小" @pointerdown="startResize"></div>
-    <template v-if="ctxMenu">
-      <div class="ctx-mask" @click="closeCtxMenu" @contextmenu.prevent="closeCtxMenu"></div>
-      <div class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }">
-        <button type="button" class="ctx-item" @click="startAdd('todo')">
-          <span class="ctx-dot todo"></span>新增待办
-        </button>
-        <button type="button" class="ctx-item" @click="startAdd('note')">
-          <span class="ctx-dot note"></span>新增备注
-        </button>
-      </div>
-    </template>
+    <Teleport to="body">
+      <template v-if="ctxMenu">
+        <div class="ctx-mask" @pointerdown="closeCtxMenu"></div>
+        <div class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }">
+          <button type="button" class="ctx-item" @click="startAdd('todo')">
+            <span class="ctx-dot todo"></span>新增待办
+          </button>
+          <button type="button" class="ctx-item" @click="startAdd('note')">
+            <span class="ctx-dot note"></span>新增备注
+          </button>
+        </div>
+      </template>
+    </Teleport>
   </div>
 </template>
 
