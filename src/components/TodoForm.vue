@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { Entry, EntryPatch } from '../types'
 import { useEntriesStore } from '../stores/entries'
 import { pad2 } from '../lib/date'
@@ -45,6 +45,13 @@ const reminderTime = ref(initialReminder.time)
 const error = ref('')
 const reminderTouched = ref(false)
 
+const doneAtLabel = computed(() => {
+  const ms = props.entry?.done_at
+  if (!ms) return ''
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+})
+
 watch([reminderDate, reminderTime], () => {
   reminderTouched.value = true
 })
@@ -66,7 +73,7 @@ async function save() {
     return
   }
   if (!date.value) {
-    error.value = '请选择完成日期'
+    error.value = '请选择计划完成日期'
     return
   }
   let reminderAt: number | null = null
@@ -140,13 +147,17 @@ async function remove() {
       </label>
       <div class="row2">
         <div class="field">
-          <span>完成日期</span>
+          <span>计划完成日期</span>
           <DatePickerField v-model="date" />
         </div>
         <div class="field">
-          <span>完成时刻（可选）</span>
+          <span>计划完成时刻（可选）</span>
           <TimePickerField v-model="time" allow-empty />
         </div>
+      </div>
+      <div v-if="doneAtLabel" class="done-info">
+        <span class="done-check">✓</span>
+        <span>完成时间：{{ doneAtLabel }}</span>
       </div>
       <div class="field">
         <div class="field-head">
@@ -230,7 +241,7 @@ h3 {
 .input:focus {
   border-color: var(--mint-deep);
 }
-.field-label-row {
+.field > .field-label-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -239,6 +250,30 @@ h3 {
 .char-count {
   font-size: 11px;
   color: #c0baad;
+}
+.done-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--mint-ink);
+  background: #eef8f2;
+  border: 1px solid #d2ecdf;
+  border-radius: 10px;
+  padding: 7px 10px;
+  margin-bottom: 12px;
+}
+.done-check {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--mint-deep);
+  color: #fff;
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
 .title-area {
   min-height: 64px;

@@ -109,6 +109,7 @@ h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-bottom: 4px;
 }
 .char-count {
   font-size: 11px;
