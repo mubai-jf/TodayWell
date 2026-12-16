@@ -1,0 +1,153 @@
+use crate::model::*;
+use crate::{entries, settings};
+use rusqlite::Connection;
+use serde_json::Value;
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Emitter, State};
+
+pub struct AppState {
+    pub db: Mutex<Connection>,
+}
+
+pub fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+#[tauri::command]
+pub fn entries_list_month(
+    state: State<'_, AppState>,
+    year: i32,
+    month: u32,
+) -> Result<Vec<Entry>, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    entries::list_month(&conn, year, month)
+}
+
+#[tauri::command]
+pub fn entries_list_by_date(
+    state: State<'_, AppState>,
+    date: String,
+) -> Result<Vec<Entry>, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    entries::list_by_date(&conn, &date)
+}
+
+#[tauri::command]
+pub fn entries_list_overdue(
+    state: State<'_, AppState>,
+    today: String,
+) -> Result<Vec<Entry>, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    entries::list_overdue(&conn, &today)
+}
+
+#[tauri::command]
+pub fn entries_create(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: EntryInput,
+) -> Result<Entry, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    let entry = entries::create(&conn, input, now_ms(), uuid::Uuid::new_v4().to_string())?;
+    drop(conn);
+    let _ = app.emit("entries:changed", ());
+    Ok(entry)
+}
+
+#[tauri::command]
+pub fn entries_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    patch: EntryPatch,
+) -> Result<Entry, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    let entry = entries::update(&conn, &id, patch, now_ms())?;
+    drop(conn);
+    let _ = app.emit("entries:changed", ());
+    Ok(entry)
+}
+
+#[tauri::command]
+pub fn entries_remove(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    entries::remove(&conn, &id, now_ms())?;
+    drop(conn);
+    let _ = app.emit("entries:changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+pub fn entries_set_done(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    done: bool,
+) -> Result<Entry, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    let entry = entries::set_done(&conn, &id, done, now_ms())?;
+    drop(conn);
+    let _ = app.emit("entries:changed", ());
+    Ok(entry)
+}
+
+#[tauri::command]
+pub fn settings_get(
+    state: State<'_, AppState>,
+    key: String,
+    fallback: Value,
+) -> Result<Value, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    settings::get_json(&conn, &key, fallback)
+}
+
+#[tauri::command]
+pub fn settings_set(
+    state: State<'_, AppState>,
+    key: String,
+    value: Value,
+) -> Result<(), String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    settings::set_json(&conn, &key, &value)
+}
+
+// ---- 以下命令在后续任务中接入真实实现，当前为占位 ----
+
+#[tauri::command]
+pub fn autostart_get() -> Result<bool, String> {
+    Err("NOT_IMPLEMENTED".into())
+}
+
+#[tauri::command]
+pub fn autostart_set(_enabled: bool) -> Result<(), String> {
+    Err("NOT_IMPLEMENTED".into())
+}
+
+#[tauri::command]
+pub fn backup_export() -> Result<Value, String> {
+    Err("NOT_IMPLEMENTED".into())
+}
+
+#[tauri::command]
+pub fn backup_import() -> Result<Value, String> {
+    Err("NOT_IMPLEMENTED".into())
+}
+
+#[tauri::command]
+pub fn profile_get() -> Result<ProfileState, String> {
+    Err("NOT_IMPLEMENTED".into())
+}
+
+#[tauri::command]
+pub fn profile_set_title(_title_id: String) -> Result<ProfileState, String> {
+    Err("NOT_IMPLEMENTED".into())
+}
+
+#[tauri::command]
+pub fn widget_open_main(_entry_id: Option<String>) -> Result<(), String> {
+    Err("NOT_IMPLEMENTED".into())
+}
