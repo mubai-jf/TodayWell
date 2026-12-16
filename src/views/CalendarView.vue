@@ -181,6 +181,7 @@ function onCellClick(key: string) {
   flex-direction: column;
   min-height: 0;
   height: 100%;
+  overflow: hidden;
 }
 .cal-scroll {
   flex: 1;
@@ -194,11 +195,13 @@ function onCellClick(key: string) {
 }
 .month-page {
   height: 100%;
+  min-height: 0;
   flex: none;
   display: flex;
   flex-direction: column;
   scroll-snap-align: start;
   scroll-snap-stop: always;
+  overflow: hidden;
 }
 .grid7 {
   display: grid;
@@ -212,7 +215,7 @@ function onCellClick(key: string) {
   padding: 4px 0;
 }
 .days {
-  grid-template-rows: repeat(6, minmax(58px, 1fr));
+  grid-template-rows: repeat(6, minmax(0, 1fr));
   flex: 1;
   min-height: 0;
 }

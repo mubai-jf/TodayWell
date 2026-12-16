@@ -99,6 +99,11 @@ body.is-mac .topbar {
   border: none;
   outline: none;
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  text-align: center;
+  padding: 0 2px;
+  width: auto;
 }
 
 .navbtn {
@@ -159,8 +164,10 @@ body.is-mac .topbar {
 .content {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden;
   padding: 6px 24px 8px;
+  display: flex;
+  flex-direction: column;
 }
 
 .footer {

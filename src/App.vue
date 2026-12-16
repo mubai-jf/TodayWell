@@ -112,15 +112,18 @@ onUnmounted(() => {
 
 <style scoped>
 .main-grid {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 20px;
-  min-height: 100%;
   align-items: stretch;
 }
 .cal-col,
 .panel-col {
   min-height: 0;
+  height: 100%;
 }
 .levelup-toast {
   position: fixed;
@@ -157,6 +160,7 @@ onUnmounted(() => {
 @media (max-width: 820px) {
   .main-grid {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 </style>
