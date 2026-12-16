@@ -164,8 +164,6 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             {
                 let app = tray.app_handle().clone();
                 let _ = app.clone().run_on_main_thread(move || {
-                    #[cfg(target_os = "macos")]
-                    activate_app_macos();
                     if let Some(t) = app.tray_by_id("main-tray") {
                         let _ = t.show_menu();
                     }
