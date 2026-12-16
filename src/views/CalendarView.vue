@@ -444,9 +444,9 @@ function onCellClick(key: string, inMonth: boolean) {
   border-color: #ffc999;
 }
 .cnt.note {
-  background: #f3e5d6;
-  color: #8a5a34;
-  border-color: #e2c8ad;
+  background: #dbf3ef;
+  color: #256e68;
+  border-color: #a8e2da;
 }
 .legend {
   flex: none;
@@ -486,7 +486,7 @@ function onCellClick(key: string, inMonth: boolean) {
   border-radius: 50%;
 }
 .lg-note {
-  background: #b0825f;
+  background: #3fa7a0;
   border-radius: 50%;
 }
 .src {
