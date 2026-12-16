@@ -41,8 +41,15 @@ async function pick(id: string) {
         <span v-else>Lv.{{ level + 1 }} 还需 {{ remainXp }} 经验</span>
       </div>
       <div class="quota" :class="{ done: quotaExhausted }">
-        本周完成经验 {{ p.weekly_done_count }}/{{ p.weekly_limit }}
-        <span v-if="quotaExhausted"> · 本周经验额度已用完，下周继续</span>
+        <div class="quota-line">
+          本周已完成待办计经验：{{ p.weekly_done_count }}/{{ p.weekly_limit }} 次
+        </div>
+        <div class="quota-rule">
+          完成待办 +10 经验（每周最多 {{ p.weekly_limit }} 次）· 每日首次记录 +5 经验
+        </div>
+        <div v-if="quotaExhausted" class="quota-warn">
+          本周经验额度已用完，待办仍可正常完成，下周继续计经验
+        </div>
       </div>
       <div class="chips">
         <button
@@ -122,8 +129,22 @@ async function pick(id: string) {
   font-size: 12px;
   color: #a58b4b;
   margin-bottom: 16px;
+  line-height: 1.7;
 }
-.quota.done {
+.quota-line {
+  font-weight: 600;
+  color: #8a6a16;
+}
+.quota-rule {
+  font-size: 11px;
+  color: var(--muted);
+}
+.quota-warn {
+  font-size: 11px;
+  color: #c1732d;
+  font-weight: 600;
+}
+.quota.done .quota-line {
   color: #c1732d;
 }
 .chips {
