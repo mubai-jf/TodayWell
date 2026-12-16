@@ -19,7 +19,8 @@
         "height": 760,
         "minWidth": 860,
         "minHeight": 600,
-        "resizable": true
+        "resizable": true,
+        "visible": false
       }
     ],
     "security": {

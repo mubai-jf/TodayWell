@@ -26,7 +26,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
-            None,
+            Some(vec!["--hidden"]),
         ))
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             tray::show_main(app);
@@ -66,6 +66,10 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             tray::setup_tray(app.handle())?;
+            let start_hidden = std::env::args().any(|a| a == "--hidden");
+            if !start_hidden {
+                tray::show_main(app.handle());
+            }
             app.on_menu_event(|app, event| {
                 let id = event.id().as_ref().to_string();
                 if let Some(action) = id.strip_prefix("tray:") {
