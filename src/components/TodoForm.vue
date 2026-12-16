@@ -4,6 +4,7 @@ import type { Entry } from '../types'
 import { useEntriesStore } from '../stores/entries'
 import { pad2 } from '../lib/date'
 import DatePickerField from './DatePickerField.vue'
+import TimePickerField from './TimePickerField.vue'
 
 const props = defineProps<{ entry?: Entry | null; date: string }>()
 const emit = defineEmits<{
@@ -12,55 +13,38 @@ const emit = defineEmits<{
 }>()
 const store = useEntriesStore()
 
-const HOURS = Array.from({ length: 24 }, (_, i) => pad2(i))
-const MINUTES = Array.from({ length: 60 }, (_, i) => pad2(i))
-
 function defaultReminderMs(dateStr: string): number {
   const [y, m, d] = dateStr.split('-').map(Number)
   return new Date(y, m - 1, d, 9, 0, 0, 0).getTime()
 }
 
-function toLocalParts(ms: number): { date: string; h: string; m: string } {
+function toLocalParts(ms: number): { date: string; time: string } {
   const d = new Date(ms)
   return {
     date: `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`,
-    h: pad2(d.getHours()),
-    m: pad2(d.getMinutes()),
+    time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}`,
   }
 }
 
 const title = ref(props.entry?.title ?? '')
 const date = ref(props.entry?.date ?? props.date)
-const initialTime = (props.entry?.time ?? '').split(':')
-const timeHour = ref(initialTime[0] ?? '')
-const timeMinute = ref(initialTime[1] ?? '')
+const time = ref<string | null>(props.entry?.time ?? null)
 
 const reminderOn = ref(props.entry ? props.entry.reminder_at !== null : false)
 const initialReminder = props.entry?.reminder_at != null
   ? toLocalParts(props.entry.reminder_at)
   : toLocalParts(defaultReminderMs(props.date))
 const reminderDate = ref(initialReminder.date)
-const reminderHour = ref(initialReminder.h)
-const reminderMinute = ref(initialReminder.m)
+const reminderTime = ref(initialReminder.time)
 
 const error = ref('')
-
-function onTimeHourChange() {
-  if (timeHour.value && !timeMinute.value) timeMinute.value = '00'
-}
 
 function toggleReminder() {
   const turningOn = !reminderOn.value
   reminderOn.value = turningOn
   if (turningOn) {
     reminderDate.value = date.value
-    if (timeHour.value) {
-      reminderHour.value = timeHour.value
-      reminderMinute.value = timeMinute.value || '00'
-    } else {
-      reminderHour.value = '09'
-      reminderMinute.value = '00'
-    }
+    reminderTime.value = time.value ?? '09:00'
   }
 }
 
@@ -74,7 +58,6 @@ async function save() {
     error.value = '请选择完成日期'
     return
   }
-  const time = timeHour.value ? `${timeHour.value}:${timeMinute.value || '00'}` : null
   let reminderAt: number | null = null
   if (reminderOn.value) {
     if (!reminderDate.value) {
@@ -82,9 +65,8 @@ async function save() {
       return
     }
     const [ry, rm, rd] = reminderDate.value.split('-').map(Number)
-    const hh = Number(reminderHour.value || '09')
-    const mm = Number(reminderMinute.value || '00')
-    reminderAt = new Date(ry, rm - 1, rd, hh, mm, 0, 0).getTime()
+    const [hh, mm] = (reminderTime.value || '09:00').split(':').map(Number)
+    reminderAt = new Date(ry, rm - 1, rd, hh || 0, mm || 0, 0, 0).getTime()
     if (Number.isNaN(reminderAt)) {
       error.value = '提醒时间不正确'
       return
@@ -94,7 +76,7 @@ async function save() {
   if (props.entry) {
     const saved = await store.update(props.entry.id, {
       date: date.value,
-      time,
+      time: time.value,
       title: t,
       reminder_at: reminderAt,
     })
@@ -103,7 +85,7 @@ async function save() {
     const saved = await store.create({
       kind: 'todo',
       date: date.value,
-      time,
+      time: time.value,
       title: t,
       reminder_at: reminderAt,
     })
@@ -135,17 +117,7 @@ async function remove() {
         </div>
         <div class="field">
           <span>完成时刻（可选）</span>
-          <div class="time-row">
-            <select v-model="timeHour" class="input time-select" @change="onTimeHourChange">
-              <option value="">不设置</option>
-              <option v-for="h in HOURS" :key="h" :value="h">{{ h }}</option>
-            </select>
-            <span class="colon">:</span>
-            <select v-model="timeMinute" class="input time-select" :disabled="!timeHour">
-              <option v-if="!timeHour" value="">--</option>
-              <option v-for="m in MINUTES" :key="m" :value="m">{{ m }}</option>
-            </select>
-          </div>
+          <TimePickerField v-model="time" allow-empty />
         </div>
       </div>
       <div class="field">
@@ -161,13 +133,7 @@ async function remove() {
           ></button>
           <template v-if="reminderOn">
             <div class="rem-date"><DatePickerField v-model="reminderDate" /></div>
-            <select v-model="reminderHour" class="input time-select">
-              <option v-for="h in HOURS" :key="h" :value="h">{{ h }}</option>
-            </select>
-            <span class="colon">:</span>
-            <select v-model="reminderMinute" class="input time-select">
-              <option v-for="m in MINUTES" :key="m" :value="m">{{ m }}</option>
-            </select>
+            <div class="rem-time"><TimePickerField v-model="reminderTime" /></div>
           </template>
           <span v-else class="muted">关闭</span>
         </div>
@@ -239,28 +205,6 @@ h3 {
   flex: 1;
   min-width: 0;
 }
-.time-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.time-select {
-  width: auto;
-  min-width: 62px;
-  padding: 8px 6px;
-  text-align: center;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-}
-.time-select:disabled {
-  color: #c6c1b6;
-  cursor: default;
-}
-.colon {
-  color: var(--muted);
-  font-size: 13px;
-}
 .rem-row {
   display: flex;
   align-items: center;
@@ -268,7 +212,10 @@ h3 {
   flex-wrap: wrap;
 }
 .rem-date {
-  width: 132px;
+  width: 136px;
+}
+.rem-time {
+  width: 86px;
 }
 .switch {
   width: 38px;
