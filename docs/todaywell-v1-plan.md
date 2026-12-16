@@ -49,7 +49,7 @@ npm i -D @tauri-apps/cli vite @vitejs/plugin-vue typescript vue-tsc vitest
 
 `src-tauri/Cargo.toml` 依赖：`tauri = { version = "2", features = ["tray-icon"] }`、`tauri-plugin-notification = "2"`、`tauri-plugin-autostart = "2"`、`tauri-plugin-dialog = "2"`、`tauri-plugin-single-instance = "2"`、`serde = { version = "1", features = ["derive"] }`、`serde_json = "1"`、`rusqlite = { version = "0.32", features = ["bundled"] }`、`uuid = { version = "1", features = ["v4"] }`、`chrono = "0.4"`；`[target.'cfg(target_os = "macos")'.dependencies]` 加 `objc2` / `objc2-app-kit`（设挂件窗口层级用）。
 
-`tauri.conf.json`：`productName: TodayWell`、`identifier: com.todaywell.app`、`build: { devUrl: "http://localhost:5173", frontendDist: "../dist", beforeDevCommand: "npm run vite:dev", beforeBuildCommand: "npm run vite:build" }`、app.windows 一个主窗口 1200×800、`bundle.active: true`、`bundle.targets: "all"`。
+`tauri.conf.json`：`productName: TodayWell`、`identifier: com.todaywell.app`、`build: { devUrl: "http://localhost:5173", frontendDist: "../dist", beforeDevCommand: "npm run vite:dev", beforeBuildCommand: "npm run vite:build" }`、app.windows 一个主窗口（`width: 1120, height: 760, minWidth: 900, minHeight: 620, resizable: true, decorations: true`——macOS 保留系统原生红绿灯按钮，Windows 保留系统原生窗口控制按钮；挂件窗口为另一独立无边框窗口，在 Task 17 创建）。
 `capabilities/default.json`：`permissions: ["core:default", "notification:default", "dialog:default", "autostart:default"]`；`.gitignore`：`node_modules/ dist/ out/ src-tauri/target/ *.db`。
 
 - [ ] **Step 2: 最小前后端跑通**
@@ -257,9 +257,11 @@ export const api = {
 - Produces `date.ts`：`todayStr(): string`（本地 `YYYY-MM-DD`）、`formatMonthTitle(y, m)`。
 - Produces `useEntriesStore()` state `viewYear, viewMonth, selectedDate, monthEntries, dayEntries, overdueTodos`；actions `selectDate(date)`（加载该日 + 若为今天加载逾期）、`prevMonth()` / `nextMonth()` / `goToday()`、`reload()`、`create` / `update` / `remove` / `setDone`（变更后 `reload()`）；`init()` 订阅 `api.entries.onChanged` 并以今天初始化。
 - `theme.css`：奶油浅底、柔光点缀色、圆角卡片 CSS 变量与基础类。
+- 窗口与滚动骨架：`html, body, #app` 占满视口高度，根容器 `display:flex; flex-direction:column; overflow:hidden`；主内容区 `overflow-y:auto`；顶栏在 macOS 下左侧预留约 78px 安全区给系统红绿灯（用 `navigator.userAgent.includes('Mac')` 给 body 加 `is-mac` 类控制 padding-left）；挂件窗口（`is-widget` 类）不预留。
+- App.vue 四区布局：顶栏 + 可滚动主内容（月历区 + 当日详情区，窄窗口时上下堆叠或详情面板内部滚动）+ 底部语句区。
 
-- [ ] **Step 1: 安装 Pinia 到 main.ts，实现 store / date.ts / 基础样式 / App.vue 四区骨架（顶栏 + 月历区 + 详情区 + 底部语句区）**
-- [ ] **Step 2: 验证** `npm run dev` 无报错；`npm run typecheck` 通过
+- [ ] **Step 1: 安装 Pinia 到 main.ts，实现 store / date.ts / 基础样式 / App.vue 四区骨架（含窗口滚动骨架与 macOS 红绿灯安全区）**
+- [ ] **Step 2: 验证** `npm run dev`：拉伸窗口宽高到最小 900×620 时内容可滚动不被裁切、月历与详情不重叠；`npm run typecheck` 通过
 - [ ] **Step 3: Commit** `git add src && git commit -m "feat: 应用外壳、清新主题与条目 store"`
 
 ---
@@ -273,7 +275,7 @@ export const api = {
 - Produces `calendar.ts` 纯函数：`monthGrid(year, month): string[][]`（周一起始矩阵，补齐前后月）；`countByDate(entries: Entry[]): Record<string, number>`；`toFcEvents(entries: Entry[], selectedDate: string, today: string): EventInput[]`（无时间日期事件，`allDay: true`，按日期聚合）。
 - Produces `holidays.ts` 纯函数：`dayMark(dateStr: string): DayMark`，其中 `DayMark = { type: 'holiday'; name: string } | { type: 'workday' } | { type: 'weekend' } | { type: 'normal' }`；判定优先级：内置年度数据中的 `holidays` → `workdays`（覆盖周末）→ 周六/周日 `weekend` → `normal`；未收录年份只回退周末判断。
 - 数据文件 `src/data/holidays/2026.json` 结构：`{ "year": 2026, "holidays": { "2026-01-01": "元旦", ... }, "workdays": ["2026-01-04", ...] }`；录入 2026 官方安排：元旦 1/1–1/3、补班 1/4；春节 2/15–2/23、补班 2/14 与 2/28；清明节 4/4–4/6；劳动节 5/1–5/5、补班 5/9；端午节 6/19–6/21；中秋节 9/25–9/27；国庆节 10/1–10/7、补班 9/20 与 10/10。
-- CalendarView：FullCalendar `dayGridPlugin`（仅月视图、隐藏自带 header），`dayCellContent` 渲染日期数字 + 节假日/补班/周末样式与文字（holiday 浅粉底 + 节日名/“休”，workday 浅黄底 + “班”标记，weekend 日期数字暖色）+（有记录时）圆点或数字；`dateClick` → `store.selectDate(dateStr)`；今天与选中日高亮；顶栏 `‹ / 年月标题 / › / 回到今天`；月历下方一行小图例（法定假日 / 调休补班 / 周末）。
+- CalendarView：FullCalendar `dayGridPlugin`（仅月视图、隐藏自带 header），`height: 'auto'` 自适应容器高度，`dayCellContent` 渲染日期数字 + 节假日/补班/周末样式与文字（holiday 浅粉底 + 节日名/“休”，workday 浅黄底 + “班”标记，weekend 日期数字暖色）+（有记录时）圆点或数字；`dateClick` → `store.selectDate(dateStr)`；今天与选中日高亮；顶栏 `‹ / 年月标题 / › / 回到今天`；月历下方一行小图例（法定假日 / 调休补班 / 周末）；窗口较窄时详情面板下移，可滚动查看。
 
 - [ ] **Step 1: 写 calendar.test.ts 与 holidays.test.ts 失败测试**（周一起始矩阵、跨月补齐、闰年 2 月；countByDate 聚合；toFcEvents 映射；dayMark：2026-10-01 → holiday 国庆节、2026-10-10 → workday、2026-10-11 → weekend、2026-10-08 → normal、2027-01-02 → weekend）
 - [ ] **Step 2: 实现 holidays.ts / 2026.json / calendar.ts 与 CalendarView.vue（含节假日样式与图例）**
@@ -288,7 +290,7 @@ export const api = {
 - Create: `src/views/DayPanel.vue`, `src/components/TodoForm.vue`, `src/components/NoteForm.vue`
 
 **Interfaces:**
-- `DayPanel`：展示选中日期标题、备注列表、待办列表、逾期分组（仅今天）、“＋ 待办”“＋ 备注”。
+- `DayPanel`：展示选中日期标题、备注列表、待办列表、逾期分组（仅今天）、“＋ 待办”“＋ 备注”；内容超出时面板内部滚动（`overflow-y:auto`）。
 - `TodoForm` props `{ entry?: Entry | null; date: string }`：标题（必填）、完成日期 `<input type="date">`（默认 `date`）、完成时刻 `<input type="time">`（可空）、到点提醒开关 + 日期时刻输入（默认预填完成日期当天 09:00，转 UTC 毫秒存 `reminder_at`）。
 - `NoteForm` props `{ entry?: Entry | null; date: string }`：多行 `<textarea>`（必填，保留换行）。保存/删除走 store，成功后关闭。
 

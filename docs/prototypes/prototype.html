@@ -67,6 +67,14 @@
   #main .day{height:auto;min-height:52px}
   #main .quote{margin-top:10px}
   .quote{text-align:center;font-size:13px;color:#B3AC9D;margin-top:12px;letter-spacing:1px;padding-bottom:6px}
+  /* mac traffic lights */
+  .traffic{display:flex;gap:8px;align-items:center}
+  .traffic i{width:12px;height:12px;border-radius:50%;display:block}
+  .traffic .close{background:#FF5F57}.traffic .min{background:#FEBC2E}.traffic .max{background:#28C840}
+  #main .topbar{padding-left:58px;position:relative}
+  #main .traffic{position:absolute;left:0;top:50%;transform:translateY(-50%)}
+  .winbar{position:absolute;left:24px;top:16px;z-index:5}
+  #forms .forms{margin-top:18px;height:636px}
   /* forms artboard */
   .forms{display:grid;grid-template-columns:.85fr 1.15fr;gap:20px;height:660px}
   .formcard{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);margin-bottom:14px}
@@ -118,6 +126,7 @@
 <!-- 1 主界面 -->
 <section class="artboard" id="main">
   <div class="topbar">
+    <div class="traffic"><i class="close"></i><i class="min"></i><i class="max"></i></div>
     <div class="level"><div class="lvl-dot">3</div><div class="lvl-name">Lv.3 小树苗</div><div class="lvl-bar"><i></i></div></div>
     <div class="month"><span class="navbtn">‹</span><span>2026年10月</span><span class="navbtn">›</span><span class="pill mint">回到今天</span></div>
     <div class="gear">⚙</div>
@@ -176,6 +185,7 @@
 
 <!-- 2 表单 -->
 <section class="artboard" id="forms">
+  <div class="winbar"><div class="traffic"><i class="close"></i><i class="min"></i><i class="max"></i></div></div>
   <div class="forms">
     <div>
       <div class="panel">
@@ -212,6 +222,7 @@
 
 <!-- 3 等级称号 -->
 <section class="artboard" id="level">
+  <div class="winbar"><div class="traffic"><i class="close"></i><i class="min"></i><i class="max"></i></div></div>
   <div class="center-stage">
     <div class="toast"><b>升到 Lv.5 啦！</b><p>解锁新称呼：向阳苗 · 继续加油呀</p></div>
     <div class="levelbox">
