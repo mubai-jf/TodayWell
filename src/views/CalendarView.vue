@@ -1,19 +1,36 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useEntriesStore } from '../stores/entries'
 import { countByDate, monthGrid } from '../lib/calendar'
 import { dayMark } from '../lib/holidays'
 import { pad2, shiftMonth } from '../lib/date'
 import { api } from '../api'
-import type { Entry } from '../types'
 
 const store = useEntriesStore()
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
 
+const RANGE = 12
 const scroller = ref<HTMLElement | null>(null)
-const previewEntries = ref<Entry[]>([])
-let scrollTimer: number | undefined
-let suppressUntil = 0
+const anchor = reactive({ year: store.viewYear, month: store.viewMonth })
+const currentIndex = ref(RANGE)
+const monthCounts = reactive<Record<string, Record<string, number>>>({})
+const loading = new Set<string>()
+let scrollRafId = 0
+let resizeObserver: ResizeObserver | undefined
+let lastHeight = 0
+
+function keyOf(year: number, month: number): string {
+  return `${year}-${pad2(month)}`
+}
+
+const monthsList = computed(() => {
+  const list: { year: number; month: number; key: string }[] = []
+  for (let i = -RANGE; i <= RANGE; i++) {
+    const { year, month } = shiftMonth(anchor.year, anchor.month, i)
+    list.push({ year, month, key: keyOf(year, month) })
+  }
+  return list
+})
 
 function prevDate(dateStr: string): string {
   const [y, m, d] = dateStr.split('-').map(Number)
@@ -21,11 +38,9 @@ function prevDate(dateStr: string): string {
   return `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`
 }
 
-const counts = computed(() => countByDate(previewEntries.value))
-
 function buildWeeks(year: number, month: number) {
-  const countsMap = counts.value
-  const ym = `${year}-${pad2(month)}`
+  const ym = keyOf(year, month)
+  const countsMap = monthCounts[ym] ?? {}
   return monthGrid(year, month).map((week) =>
     week.map((key) => {
       const inMonth = key.slice(0, 7) === ym
@@ -75,81 +90,115 @@ function buildWeeks(year: number, month: number) {
 }
 
 const pages = computed(() =>
-  [-1, 0, 1].map((delta) => {
-    const { year, month } = shiftMonth(store.viewYear, store.viewMonth, delta)
-    return {
-      key: `${year}-${pad2(month)}`,
-      year,
-      month,
-      weeks: buildWeeks(year, month),
-    }
-  }),
+  monthsList.value.map((m) => ({
+    ...m,
+    weeks: buildWeeks(m.year, m.month),
+  })),
 )
 
-async function loadPreviewEntries() {
+async function ensureMonth(year: number, month: number) {
+  const key = keyOf(year, month)
+  if (monthCounts[key] || loading.has(key)) return
+  loading.add(key)
   try {
-    const lists = await Promise.all(
-      [-1, 0, 1].map((delta) => {
-        const { year, month } = shiftMonth(store.viewYear, store.viewMonth, delta)
-        return api.entries.listMonth(year, month)
-      }),
-    )
-    previewEntries.value = lists.flat()
+    const list = await api.entries.listMonth(year, month)
+    monthCounts[key] = countByDate(list)
   } catch {
-    previewEntries.value = store.monthEntries
+    /* 忽略单个预览月加载失败 */
+  } finally {
+    loading.delete(key)
   }
 }
 
-watch(
-  () => [store.viewYear, store.viewMonth, store.monthEntries],
-  () => {
-    void loadPreviewEntries()
-  },
-  { immediate: true },
-)
+function ensureAround(year: number, month: number) {
+  for (const delta of [-1, 0, 1]) {
+    const s = shiftMonth(year, month, delta)
+    void ensureMonth(s.year, s.month)
+  }
+}
 
-function centerScroll() {
+function scrollToIndex(idx: number) {
   const el = scroller.value
   if (!el) return
-  suppressUntil = performance.now() + 160
-  el.scrollTop = el.clientHeight
+  el.scrollTop = idx * el.clientHeight
+}
+
+function onScrollFrame() {
+  scrollRafId = 0
+  const el = scroller.value
+  if (!el) return
+  const h = el.clientHeight
+  if (h <= 0) return
+  const idx = Math.min(2 * RANGE, Math.max(0, Math.round(el.scrollTop / h)))
+  currentIndex.value = idx
+  const vm = monthsList.value[idx]
+  if (!vm) return
+  if (store.viewYear !== vm.year || store.viewMonth !== vm.month) {
+    void store.setMonth(vm.year, vm.month)
+  }
+  ensureAround(vm.year, vm.month)
+}
+
+function onScroll() {
+  if (scrollRafId) return
+  scrollRafId = requestAnimationFrame(onScrollFrame)
 }
 
 watch(
   () => [store.viewYear, store.viewMonth],
   async () => {
+    const y = store.viewYear
+    const m = store.viewMonth
+    const cur = monthsList.value[currentIndex.value]
+    if (cur && cur.year === y && cur.month === m) return
     await nextTick()
-    centerScroll()
-    void loadPreviewEntries()
+    const idx = monthsList.value.findIndex((p) => p.year === y && p.month === m)
+    if (idx >= 0) {
+      currentIndex.value = idx
+      scrollToIndex(idx)
+    } else {
+      anchor.year = y
+      anchor.month = m
+      currentIndex.value = RANGE
+      await nextTick()
+      scrollToIndex(RANGE)
+    }
+    ensureAround(y, m)
   },
 )
 
-function onScroll() {
-  if (performance.now() < suppressUntil) return
-  if (scrollTimer !== undefined) window.clearTimeout(scrollTimer)
-  scrollTimer = window.setTimeout(() => {
-    const el = scroller.value
-    if (!el) return
-    const h = el.clientHeight
-    if (h <= 0) return
-    const idx = Math.round(el.scrollTop / h)
-    if (idx <= 0) {
-      suppressUntil = performance.now() + 200
-      void store.prevMonth()
-    } else if (idx >= 2) {
-      suppressUntil = performance.now() + 200
-      void store.nextMonth()
-    }
-  }, 140)
-}
+watch(
+  () => store.monthEntries,
+  () => {
+    const key = keyOf(store.viewYear, store.viewMonth)
+    delete monthCounts[key]
+    ensureAround(store.viewYear, store.viewMonth)
+  },
+)
 
 onMounted(async () => {
   await nextTick()
-  centerScroll()
+  const el = scroller.value
+  if (el) {
+    lastHeight = el.clientHeight
+    el.scrollTop = RANGE * el.clientHeight
+  }
+  ensureAround(store.viewYear, store.viewMonth)
+  resizeObserver = new ResizeObserver(() => {
+    const cur = scroller.value
+    if (!cur) return
+    const h = cur.clientHeight
+    if (h > 0 && h !== lastHeight) {
+      lastHeight = h
+      cur.scrollTop = currentIndex.value * h
+    }
+  })
+  if (el) resizeObserver.observe(el)
 })
 
 onBeforeUnmount(() => {
-  if (scrollTimer !== undefined) window.clearTimeout(scrollTimer)
+  resizeObserver?.disconnect()
+  if (scrollRafId) cancelAnimationFrame(scrollRafId)
 })
 
 function onCellClick(key: string, inMonth: boolean) {
@@ -161,7 +210,7 @@ function onCellClick(key: string, inMonth: boolean) {
 <template>
   <div class="calendar-wrap">
     <div ref="scroller" class="cal-scroll" @scroll.passive="onScroll">
-      <section v-for="page in pages" :key="page.key" class="month-page">
+      <section v-for="page in pages" :key="page.key" class="month-page" :data-month="page.key">
         <div class="grid7 wk-row">
           <div v-for="w in WEEKDAYS" :key="w" class="wk">{{ w }}</div>
         </div>
@@ -211,6 +260,7 @@ function onCellClick(key: string, inMonth: boolean) {
   overflow-y: auto;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
+  overscroll-behavior: contain;
 }
 .cal-scroll::-webkit-scrollbar {
   display: none;
@@ -349,7 +399,7 @@ function onCellClick(key: string, inMonth: boolean) {
   border: 1px solid var(--work-line);
 }
 .lg-week {
-  background: #f3b9b9;
+  background: #f4b1b1;
   border-radius: 50%;
 }
 .lg-today {
