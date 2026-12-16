@@ -59,6 +59,7 @@ pub fn run() {
                 });
             }
             tray::setup_tray(app.handle())?;
+            widget::restore(app.handle());
             let handle = app.handle().clone();
             std::thread::spawn(move || reminders::start_scanner(handle));
             Ok(())

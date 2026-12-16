@@ -58,6 +58,10 @@ pub fn set_bool(conn: &Connection, key: &str, value: bool) -> Result<(), String>
     set_json(conn, key, &Value::from(value))
 }
 
+pub fn i64_opt(conn: &Connection, key: &str) -> Option<i64> {
+    get_json(conn, key, Value::Null).ok()?.as_i64()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

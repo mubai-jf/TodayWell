@@ -1,8 +1,10 @@
 use crate::commands::AppState;
 use crate::settings;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
-/// 窗口管理将在 Task 17 接入，这里先实现显隐状态的持久化。
+const WIDGET_W: f64 = 300.0;
+const WIDGET_H: f64 = 380.0;
+
 pub fn current_visible(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
     let guard = state.db.lock();
@@ -12,17 +14,87 @@ pub fn current_visible(app: &AppHandle) -> bool {
     }
 }
 
+fn saved_position(app: &AppHandle) -> Option<(f64, f64)> {
+    let state = app.state::<AppState>();
+    let guard = state.db.lock().ok()?;
+    let x = settings::i64_opt(&guard, "widget_x");
+    let y = settings::i64_opt(&guard, "widget_y");
+    match (x, y) {
+        (Some(x), Some(y)) => Some((x as f64, y as f64)),
+        _ => None,
+    }
+}
+
+fn default_position(app: &AppHandle) -> (f64, f64) {
+    if let Ok(Some(monitor)) = app.primary_monitor() {
+        let scale = monitor.scale_factor();
+        let width = monitor.size().width as f64 / scale;
+        return (width - WIDGET_W - 24.0, 48.0);
+    }
+    (24.0, 24.0)
+}
+
+fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
+    if let Some(w) = app.get_webview_window("widget") {
+        return Ok(w);
+    }
+    let (x, y) = saved_position(app).unwrap_or_else(|| default_position(app));
+    let win = WebviewWindowBuilder::new(app, "widget", WebviewUrl::App("index.html".into()))
+        .title("今日事")
+        .inner_size(WIDGET_W, WIDGET_H)
+        .resizable(false)
+        .decorations(false)
+        .transparent(true)
+        .skip_taskbar(true)
+        .shadow(false)
+        .position(x, y)
+        .visible(false)
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let handle = app.clone();
+    let window = win.clone();
+    win.on_window_event(move |event| {
+        if let WindowEvent::Moved(pos) = event {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            let lx = (pos.x as f64 / scale).round() as i64;
+            let ly = (pos.y as f64 / scale).round() as i64;
+            let state = handle.state::<AppState>();
+            let guard = state.db.lock();
+            if let Ok(conn) = guard {
+                let _ = settings::set_i64(&conn, "widget_x", lx);
+                let _ = settings::set_i64(&conn, "widget_y", ly);
+            }
+        }
+    });
+    Ok(win)
+}
+
+pub fn set_visible(app: &AppHandle, visible: bool) {
+    let state = app.state::<AppState>();
+    if let Ok(conn) = state.db.lock() {
+        let _ = settings::set_bool(&conn, "widget_visible", visible);
+    }
+    if visible {
+        if let Ok(win) = ensure_window(app) {
+            let _ = win.show();
+        }
+    } else if let Some(win) = app.get_webview_window("widget") {
+        let _ = win.hide();
+    }
+    crate::tray::refresh_tray(app);
+}
+
 pub fn toggle(app: &AppHandle) -> bool {
     let next = !current_visible(app);
     set_visible(app, next);
     next
 }
 
-pub fn set_visible(app: &AppHandle, visible: bool) -> bool {
-    let state = app.state::<AppState>();
-    if let Ok(conn) = state.db.lock() {
-        let _ = settings::set_bool(&conn, "widget_visible", visible);
+pub fn restore(app: &AppHandle) {
+    if current_visible(app) {
+        if let Ok(win) = ensure_window(app) {
+            let _ = win.show();
+        }
     }
-    crate::tray::refresh_tray(app);
-    visible
 }
