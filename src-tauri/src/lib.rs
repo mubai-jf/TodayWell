@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use tauri::{Manager, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
+pub mod account;
 pub mod autostart;
 pub mod backup;
 pub mod commands;
@@ -83,6 +84,11 @@ pub fn run() {
             commands::profile_set_title,
             commands::widget_set_visible,
             commands::widget_open_main,
+            commands::account_state,
+            commands::account_register,
+            commands::account_login,
+            commands::account_logout,
+            commands::sync_set_enabled,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

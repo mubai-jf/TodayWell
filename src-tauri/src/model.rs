@@ -101,6 +101,13 @@ pub struct ImportResult {
     pub skipped: u32,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AccountState {
+    pub logged_in: bool,
+    pub phone: Option<String>,
+    pub sync_enabled: bool,
+}
+
 
 #[cfg(test)]
 mod tests {

@@ -2,8 +2,100 @@
 import { onMounted, ref } from 'vue'
 import { api } from '../api'
 import { doneIcon, setDoneIcon, type DoneIcon } from '../lib/prefs'
+import type { AccountState } from '../types'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
+
+const account = ref<AccountState>({ logged_in: false, phone: null, sync_enabled: false })
+const authOpen = ref(false)
+const authMode = ref<'login' | 'register'>('login')
+const authPhone = ref('')
+const authPassword = ref('')
+const authError = ref('')
+const authBusy = ref(false)
+
+function maskPhone(phone: string | null): string {
+  if (!phone) return ''
+  return `${phone.slice(0, 3)}****${phone.slice(7)}`
+}
+
+function translateAuthError(err: unknown): string {
+  const text = String(err)
+  if (text.includes('PHONE_EXISTS')) return '该手机号已注册，请直接登录'
+  if (text.includes('INVALID_CREDENTIALS')) return '手机号或密码不正确'
+  if (text.includes('INVALID_PHONE')) return '手机号格式不正确'
+  if (text.includes('INVALID_PASSWORD')) return '密码需为 6 位'
+  if (text.includes('NOT_LOGGED_IN')) return '请先登录'
+  return text
+}
+
+async function toggleSync() {
+  message.value = ''
+  if (account.value.sync_enabled) {
+    try {
+      account.value = await api.account.setSyncEnabled(false)
+    } catch (e) {
+      message.value = translateAuthError(e)
+    }
+    return
+  }
+  if (account.value.logged_in) {
+    try {
+      account.value = await api.account.setSyncEnabled(true)
+    } catch (e) {
+      message.value = translateAuthError(e)
+    }
+    return
+  }
+  switchAuth('login')
+  authOpen.value = true
+}
+
+function switchAuth(mode: 'login' | 'register') {
+  authMode.value = mode
+  authError.value = ''
+}
+
+async function submitAuth() {
+  const phone = authPhone.value.trim()
+  const password = authPassword.value
+  if (!/^1\d{10}$/.test(phone)) {
+    authError.value = '请输入 11 位手机号'
+    return
+  }
+  if (password.length !== 6) {
+    authError.value = '密码需为 6 位'
+    return
+  }
+  authBusy.value = true
+  authError.value = ''
+  try {
+    if (authMode.value === 'register') {
+      await api.account.register(phone, password)
+    } else {
+      await api.account.login(phone, password)
+    }
+    account.value = await api.account.setSyncEnabled(true)
+    authOpen.value = false
+    message.value =
+      authMode.value === 'register'
+        ? '注册成功，已自动登录并开启数据同步'
+        : '登录成功，已开启数据同步'
+  } catch (e) {
+    authError.value = translateAuthError(e)
+  } finally {
+    authBusy.value = false
+  }
+}
+
+async function logout() {
+  try {
+    account.value = await api.account.logout()
+    message.value = '已退出登录'
+  } catch (e) {
+    message.value = translateAuthError(e)
+  }
+}
 
 type FontSize = 'small' | 'medium' | 'large'
 const FONT_OPTIONS: { value: FontSize; label: string }[] = [
@@ -41,6 +133,7 @@ onMounted(async () => {
   try {
     autostart.value = await api.autostart.get()
     widgetVisible.value = await api.settings.get<boolean>('widget_visible', false)
+    account.value = await api.account.state()
   } catch (e) {
     message.value = String(e)
   }
@@ -148,6 +241,33 @@ async function importBackup() {
           </button>
         </div>
       </div>
+      <div class="srow sync-row">
+        <div class="sync-label">
+          <span>数据同步</span>
+          <span class="account-hint">
+            <template v-if="account.logged_in">已登录：{{ maskPhone(account.phone) }}</template>
+            <template v-else>未登录</template>
+          </span>
+        </div>
+        <div class="sync-right">
+          <button
+            v-if="account.logged_in"
+            type="button"
+            class="link-btn"
+            @click="logout"
+          >
+            退出
+          </button>
+          <button
+            type="button"
+            class="switch"
+            :class="{ on: account.sync_enabled }"
+            role="switch"
+            :aria-checked="account.sync_enabled"
+            @click="toggleSync"
+          ></button>
+        </div>
+      </div>
       <div class="srow">
         <span>开机自启</span>
         <button
@@ -178,6 +298,56 @@ async function importBackup() {
       <p v-if="message" class="message">{{ message }}</p>
       <div class="btnrow">
         <button type="button" class="pill ghost" @click="emit('close')">关闭</button>
+      </div>
+    </div>
+
+    <div v-if="authOpen" class="auth-mask" @click.self="authOpen = false">
+      <div class="auth-card">
+        <h3>{{ authMode === 'register' ? '注册账号' : '登录账号' }}</h3>
+        <label class="afield">
+          <span>手机号</span>
+          <input
+            v-model="authPhone"
+            class="ainput"
+            type="tel"
+            maxlength="11"
+            placeholder="请输入 11 位手机号"
+            @keyup.enter="submitAuth"
+          />
+        </label>
+        <label class="afield">
+          <span>密码</span>
+          <input
+            v-model="authPassword"
+            class="ainput"
+            type="password"
+            maxlength="6"
+            placeholder="6 位密码"
+            @keyup.enter="submitAuth"
+          />
+        </label>
+        <p v-if="authError" class="auth-error">{{ authError }}</p>
+        <button
+          type="button"
+          class="pill mint auth-submit"
+          :disabled="authBusy"
+          @click="submitAuth"
+        >
+          {{ authMode === 'register' ? '注册并登录' : '登录并开启同步' }}
+        </button>
+        <div class="auth-switch">
+          <template v-if="authMode === 'register'">
+            已有账号？
+            <button type="button" class="link-btn" @click="switchAuth('login')">去登录</button>
+          </template>
+          <template v-else>
+            还没有账号？
+            <button type="button" class="link-btn" @click="switchAuth('register')">立即注册</button>
+          </template>
+        </div>
+        <p class="hint">
+          当前为本地账号，云端同步待服务端接入后生效；密码仅以加盐哈希保存在本机。
+        </p>
       </div>
     </div>
   </div>
@@ -245,6 +415,95 @@ h3 {
   padding: 3px 10px;
   font-size: 14px;
   line-height: 1.2;
+}
+.sync-label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.account-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+.sync-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.link-btn {
+  border: none;
+  background: transparent;
+  color: var(--mint-ink);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+.auth-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(74, 74, 66, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 70;
+  padding: 24px;
+}
+.auth-card {
+  width: 320px;
+  max-width: 100%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 18px 20px;
+}
+.auth-card h3 {
+  margin: 0 0 14px;
+  font-size: 15px;
+}
+.afield {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.afield > span {
+  display: block;
+  margin-bottom: 4px;
+}
+.ainput {
+  width: 100%;
+  border: 1px solid #ede7da;
+  background: #fffdf9;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: #5b584f;
+  font-family: inherit;
+  outline: none;
+}
+.ainput:focus {
+  border-color: var(--mint-deep);
+}
+.auth-error {
+  color: #c46a6a;
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+.auth-submit {
+  width: 100%;
+  padding: 9px 0;
+  font-size: 13px;
+}
+.auth-switch {
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.auth-card .hint {
+  margin-top: 10px;
 }
 .switch {
   width: 38px;

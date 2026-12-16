@@ -254,6 +254,47 @@ pub fn widget_open_main(app: AppHandle, entry_id: Option<String>) -> Result<(), 
     Ok(())
 }
 
+#[tauri::command]
+pub fn account_state(state: State<'_, AppState>) -> Result<AccountState, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    crate::account::get_state(&conn)
+}
+
+#[tauri::command]
+pub fn account_register(
+    state: State<'_, AppState>,
+    phone: String,
+    password: String,
+) -> Result<AccountState, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    crate::account::register(&conn, &phone, &password, now_ms())
+}
+
+#[tauri::command]
+pub fn account_login(
+    state: State<'_, AppState>,
+    phone: String,
+    password: String,
+) -> Result<AccountState, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    crate::account::login(&conn, &phone, &password)
+}
+
+#[tauri::command]
+pub fn account_logout(state: State<'_, AppState>) -> Result<AccountState, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    crate::account::logout(&conn)
+}
+
+#[tauri::command]
+pub fn sync_set_enabled(
+    state: State<'_, AppState>,
+    enabled: bool,
+) -> Result<AccountState, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    crate::account::set_sync_enabled(&conn, enabled)
+}
+
 
 #[cfg(test)]
 mod tests {

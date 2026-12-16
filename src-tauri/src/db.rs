@@ -22,6 +22,13 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX idx_entries_reminder ON entries(reminder_at, reminder_fired);
     CREATE INDEX idx_entries_xp ON entries(xp_awarded_at);
     CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+    // v2：本地账号
+    "CREATE TABLE accounts (
+        phone TEXT PRIMARY KEY,
+        password_hash TEXT NOT NULL,
+        salt TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );",
 ];
 
 pub fn open_database(path: &Path) -> rusqlite::Result<Connection> {
@@ -67,7 +74,7 @@ mod tests {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 1);
+        assert_eq!(version, MIGRATIONS.len() as i64);
     }
 
     #[test]
@@ -88,7 +95,7 @@ mod tests {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 1);
+        assert_eq!(version, MIGRATIONS.len() as i64);
         drop(conn);
         let _ = std::fs::remove_file(&path);
     }

@@ -7,6 +7,7 @@ import type {
   ProfileState,
   Title,
   ImportResult,
+  AccountState,
 } from './types'
 
 export interface BackupExportResult {
@@ -66,6 +67,16 @@ export const api = {
   widget: {
     setVisible: (visible: boolean) => invoke<null>('widget_set_visible', { visible }),
     openMain: (entryId?: string) => invoke<null>('widget_open_main', { entryId }),
+  },
+  account: {
+    state: () => invoke<AccountState>('account_state'),
+    register: (phone: string, password: string) =>
+      invoke<AccountState>('account_register', { phone, password }),
+    login: (phone: string, password: string) =>
+      invoke<AccountState>('account_login', { phone, password }),
+    logout: () => invoke<AccountState>('account_logout'),
+    setSyncEnabled: (enabled: boolean) =>
+      invoke<AccountState>('sync_set_enabled', { enabled }),
   },
   app: {
     onFocusEntry: (cb: (p: FocusEntryPayload) => void): Promise<UnlistenFn> =>

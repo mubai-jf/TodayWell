@@ -65,3 +65,9 @@ export interface ImportResult {
   updated: number
   skipped: number
 }
+
+export interface AccountState {
+  logged_in: boolean
+  phone: string | null
+  sync_enabled: boolean
+}
