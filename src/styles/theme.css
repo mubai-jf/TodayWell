@@ -174,13 +174,13 @@ button {
 }
 
 .pill.p-todo {
-  background: #ffe2c4;
-  color: #a9560f;
+  background: #e5f1cd;
+  color: #557426;
 }
 
 .pill.p-note {
-  background: #e5f1cd;
-  color: #557426;
+  background: #ffe2c4;
+  color: #a9560f;
 }
 
 .pill.ghost {
