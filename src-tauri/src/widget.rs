@@ -72,6 +72,24 @@ fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
         .build()
         .map_err(|e| e.to_string())?;
 
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(ptr) = win.ns_window() {
+            let ns_window: &objc2_app_kit::NSWindow =
+                unsafe { &*(ptr as *const objc2_app_kit::NSWindow) };
+            unsafe {
+                // 应用隐藏/最小化时挂件不跟着消失，并固定显示在所有桌面空间
+                ns_window.setCanHide(false);
+                ns_window.setHidesOnDeactivate(false);
+                ns_window.setCollectionBehavior(
+                    objc2_app_kit::NSWindowCollectionBehavior::CanJoinAllSpaces
+                        | objc2_app_kit::NSWindowCollectionBehavior::Stationary
+                        | objc2_app_kit::NSWindowCollectionBehavior::IgnoresCycle,
+                );
+            }
+        }
+    }
+
     let handle = app.clone();
     let window = win.clone();
     win.on_window_event(move |event| match event {
