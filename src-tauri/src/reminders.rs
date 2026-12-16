@@ -2,12 +2,37 @@ use crate::commands::{now_ms, AppState};
 use crate::entries;
 use crate::model::Entry;
 use rusqlite::{params, Connection};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 
 pub const SCAN_INTERVAL_MS: u64 = 30_000;
 pub const CATCH_UP_WINDOW_MS: i64 = 24 * 60 * 60 * 1000;
+
+static WAKE_GEN: AtomicU64 = AtomicU64::new(0);
+
+fn waker() -> &'static (Mutex<()>, Condvar) {
+    static WAKER: OnceLock<(Mutex<()>, Condvar)> = OnceLock::new();
+    WAKER.get_or_init(|| (Mutex::new(()), Condvar::new()))
+}
+
+/// 本地数据变更后调用，让提醒巡检立即重新计算下一次触发时间。
+pub fn wake() {
+    WAKE_GEN.fetch_add(1, Ordering::SeqCst);
+    let (lock, cv) = waker();
+    let _guard = lock.lock().unwrap();
+    cv.notify_all();
+}
+
+fn wait_for_wake(duration: Duration, observed_gen: u64) {
+    let (lock, cv) = waker();
+    let guard = lock.lock().unwrap();
+    if WAKE_GEN.load(Ordering::SeqCst) == observed_gen {
+        let _ = cv.wait_timeout(guard, duration);
+    }
+}
 
 pub fn compute_due(entries: Vec<Entry>, now_ms: i64) -> Vec<Entry> {
     entries
@@ -52,24 +77,46 @@ pub fn notify_due(app: &AppHandle, due: &[Entry]) {
             .body(&format!("有 {} 条错过的提醒", due.len()))
             .show();
     }
+    let items: Vec<serde_json::Value> = due
+        .iter()
+        .map(|e| {
+            serde_json::json!({
+                "id": e.id,
+                "title": e.title,
+                "date": e.date,
+                "time": e.time,
+            })
+        })
+        .collect();
+    let _ = app.emit("reminder:fired", serde_json::json!({ "items": items }));
     let _ = app.emit("entries:changed", ());
 }
 
 pub fn start_scanner(app: AppHandle) {
     loop {
+        let observed_gen = WAKE_GEN.load(Ordering::SeqCst);
         let now = now_ms();
-        let due_result = {
+        let (due_result, next_at) = {
             let state = app.state::<AppState>();
             let guard = state.db.lock();
             match guard {
-                Ok(conn) => scan_once(&conn, now),
-                Err(_) => Ok(Vec::new()),
+                Ok(conn) => {
+                    let due = scan_once(&conn, now);
+                    let next = entries::next_reminder_at(&conn, now).ok().flatten();
+                    (due, next)
+                }
+                Err(_) => (Ok(Vec::new()), None),
             }
         };
         if let Ok(due) = due_result {
             notify_due(&app, &due);
         }
-        std::thread::sleep(Duration::from_millis(SCAN_INTERVAL_MS));
+        let current = now_ms();
+        let wait_ms = match next_at {
+            Some(next) => (next - current).clamp(20, SCAN_INTERVAL_MS as i64),
+            None => SCAN_INTERVAL_MS as i64,
+        };
+        wait_for_wake(Duration::from_millis(wait_ms as u64), observed_gen);
     }
 }
 
@@ -136,6 +183,20 @@ mod tests {
             due.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
             vec!["in-window"]
         );
+    }
+
+    #[test]
+    fn next_reminder_at_returns_earliest_upcoming_unfired() {
+        let conn = mem();
+        add_todo(&conn, "past", Some(500));
+        add_todo(&conn, "late", Some(5000));
+        add_todo(&conn, "early", Some(3000));
+        add_todo(&conn, "done", Some(2000));
+        repo::set_done(&conn, "done", true, 1500).unwrap();
+        assert_eq!(repo::next_reminder_at(&conn, 1000).unwrap(), Some(3000));
+        scan_once(&conn, 1000).unwrap();
+        assert_eq!(repo::next_reminder_at(&conn, 1000).unwrap(), Some(3000));
+        assert_eq!(repo::next_reminder_at(&conn, 4000).unwrap(), Some(5000));
     }
 
     #[test]

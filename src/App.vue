@@ -5,6 +5,8 @@ import { useProfileStore } from './stores/profile'
 import { todayStr } from './lib/date'
 import { dailyQuote } from './lib/quotes'
 import { loadAccountState } from './lib/account'
+import { api, type ReminderFiredPayload } from './api'
+import type { UnlistenFn } from '@tauri-apps/api/event'
 import CalendarView from './views/CalendarView.vue'
 import DayPanel from './views/DayPanel.vue'
 import LevelBadge from './components/LevelBadge.vue'
@@ -18,6 +20,8 @@ const showTitles = ref(false)
 const showSettings = ref(false)
 const showYear = ref(false)
 const showMonth = ref(false)
+const reminderAlert = ref<ReminderFiredPayload | null>(null)
+let unlistenReminder: UnlistenFn | undefined
 const panelCollapsed = ref(
   typeof localStorage !== 'undefined' && localStorage.getItem('tw-panel-collapsed') === '1',
 )
@@ -165,6 +169,13 @@ onMounted(() => {
   void store.init()
   void profileStore.init()
   void loadAccountState()
+  void api.reminders
+    .onFired((payload) => {
+      reminderAlert.value = payload
+    })
+    .then((fn) => {
+      unlistenReminder = fn
+    })
   window.addEventListener('resize', onWindowResize)
   quoteTimer = window.setInterval(() => {
     const next = dailyQuote(todayStr())
@@ -180,6 +191,7 @@ onUnmounted(() => {
   window.removeEventListener('resize', onWindowResize)
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', onResizeEnd)
+  unlistenReminder?.()
 })
 </script>
 
@@ -265,6 +277,16 @@ onUnmounted(() => {
 
     <TitlePanel v-if="showTitles" @close="showTitles = false" />
     <SettingsPanel v-if="showSettings" @close="showSettings = false" />
+
+    <div v-if="reminderAlert" class="reminder-card" role="alert">
+      <div class="reminder-head">⏰ 到点提醒</div>
+      <ul class="reminder-list">
+        <li v-for="item in reminderAlert.items" :key="item.id">{{ item.title }}</li>
+      </ul>
+      <button type="button" class="pill mint reminder-ok" @click="reminderAlert = null">
+        知道了
+      </button>
+    </div>
 
     <Transition name="pop">
       <div v-if="profileStore.levelUpToast" class="levelup-toast">
@@ -479,6 +501,46 @@ onUnmounted(() => {
   text-align: center;
   min-width: 300px;
   z-index: 70;
+}
+.reminder-card {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 340px;
+  max-width: calc(100vw - 48px);
+  background: #fff;
+  border: 1px solid #ffe2b8;
+  border-radius: 16px;
+  box-shadow: 0 14px 36px rgba(140, 100, 40, 0.18);
+  padding: 16px 20px;
+  text-align: center;
+  z-index: 80;
+}
+.reminder-head {
+  font-size: var(--fs-heading);
+  font-weight: 700;
+  color: #a8732a;
+  margin-bottom: 8px;
+}
+.reminder-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.reminder-list li {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--ink);
+  padding: 4px 0;
+  word-break: break-word;
+}
+.reminder-ok {
+  padding: 7px 20px;
+  font-size: var(--fs-small);
+  font-weight: 600;
 }
 .levelup-toast b {
   font-size: 16px;

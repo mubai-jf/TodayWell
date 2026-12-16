@@ -29,6 +29,17 @@ export interface LevelUpPayload {
   new_titles: Title[]
 }
 
+export interface ReminderFiredItem {
+  id: string
+  title: string
+  date: string
+  time: string | null
+}
+
+export interface ReminderFiredPayload {
+  items: ReminderFiredItem[]
+}
+
 export const api = {
   entries: {
     listMonth: (year: number, month: number) =>
@@ -77,6 +88,10 @@ export const api = {
     logout: () => invoke<AccountState>('account_logout'),
     setSyncEnabled: (enabled: boolean) =>
       invoke<AccountState>('sync_set_enabled', { enabled }),
+  },
+  reminders: {
+    onFired: (cb: (p: ReminderFiredPayload) => void): Promise<UnlistenFn> =>
+      listen<ReminderFiredPayload>('reminder:fired', (e) => cb(e.payload)),
   },
   app: {
     onFocusEntry: (cb: (p: FocusEntryPayload) => void): Promise<UnlistenFn> =>

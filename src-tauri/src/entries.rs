@@ -299,6 +299,17 @@ pub fn all_for_reminder(conn: &Connection) -> Result<Vec<Entry>, String> {
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
 
+pub fn next_reminder_at(conn: &Connection, now_ms: i64) -> Result<Option<i64>, String> {
+    conn.query_row(
+        "SELECT MIN(reminder_at) FROM entries
+         WHERE deleted_at IS NULL AND kind = 'todo' AND done_at IS NULL AND reminder_fired = 0
+           AND reminder_at IS NOT NULL AND reminder_at > ?1",
+        params![now_ms],
+        |r| r.get::<_, Option<i64>>(0),
+    )
+    .map_err(|e| e.to_string())
+}
+
 pub fn upsert_from_backup(conn: &Connection, e: Entry) -> Result<&'static str, String> {
     match find_including_deleted(conn, &e.id)? {
         None => {

@@ -80,6 +80,7 @@ pub fn entries_create(
     let (profile_state, leveled_up) =
         profile::on_record_created(&conn, now, &today_local())?;
     drop(conn);
+    crate::reminders::wake();
     let _ = app.emit("entries:changed", ());
     emit_profile(&app, profile_state, leveled_up);
     Ok(entry)
@@ -95,6 +96,7 @@ pub fn entries_update<R: tauri::Runtime>(
     let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
     let entry = entries::update(&conn, &id, patch, now_ms())?;
     drop(conn);
+    crate::reminders::wake();
     let _ = app.emit("entries:changed", ());
     Ok(entry)
 }
@@ -104,6 +106,7 @@ pub fn entries_remove(app: AppHandle, state: State<'_, AppState>, id: String) ->
     let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
     entries::remove(&conn, &id, now_ms())?;
     drop(conn);
+    crate::reminders::wake();
     let _ = app.emit("entries:changed", ());
     Ok(())
 }
@@ -124,6 +127,7 @@ pub fn entries_set_done(
         None
     };
     drop(conn);
+    crate::reminders::wake();
     let _ = app.emit("entries:changed", ());
     if let Some((profile_state, leveled_up, _quota)) = profile_update {
         emit_profile(&app, profile_state, leveled_up);
