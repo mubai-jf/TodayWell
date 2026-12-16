@@ -313,7 +313,10 @@ pub fn upsert_from_backup(conn: &Connection, e: Entry) -> Result<&'static str, S
             .map_err(|err| err.to_string())?;
             Ok("created")
         }
-        Some(local) if e.updated_at > local.updated_at => {
+        Some(local)
+            if (local.deleted_at.is_some() && e.deleted_at.is_none())
+                || e.updated_at > local.updated_at =>
+        {
             conn.execute(
                 "UPDATE entries SET date = ?2, time = ?3, title = ?4, content = ?5, reminder_at = ?6, reminder_fired = ?7, done_at = ?8, xp_awarded_at = ?9, deleted_at = ?10, updated_at = ?11 WHERE id = ?1",
                 params![

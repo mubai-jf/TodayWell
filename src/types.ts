@@ -51,6 +51,7 @@ export interface ProfileState {
 export interface BackupProfile {
   xp: number
   selected_title: string | null
+  last_record_bonus_date?: string | null
 }
 
 export interface BackupFile {

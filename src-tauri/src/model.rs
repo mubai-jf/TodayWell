@@ -8,7 +8,7 @@ where
     Option::<T>::deserialize(deserializer).map(Some)
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Entry {
     pub id: String,
     pub kind: String,
@@ -81,6 +81,8 @@ pub struct ProfileState {
 pub struct BackupProfile {
     pub xp: i64,
     pub selected_title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_record_bonus_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

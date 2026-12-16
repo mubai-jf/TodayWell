@@ -130,8 +130,8 @@ V1 是 Mac + Windows 纯本地桌面版：打开即是月历，点某一天记�
 
 ### 5.8 导出/导入 JSON
 
-- 导出：`{ schemaVersion: 1, exportedAt, entries, profile: { xp, selected_title } }` 保存为文件（全量未删除条目 + 等级经验与当前展示称号）。
-- 导入：校验 `schemaVersion` 与必填字段（`profile` 字段允许缺省，兼容只含条目的旧备份）→ entries 按 id 新增或更新（`updated_at` 更新者覆盖）；`profile` 存在时恢复 `settings.xp` 与 `settings.selected_title`（若该称号在恢复后的经验下未解锁，回退为最高已解锁称号）；**导入过程不发放任何经验**（不触发完成待办经验与每日记录经验）；导入前提示将覆盖同 id 条目并恢复等级经验。
+- 导出：`{ schemaVersion: 1, exportedAt, entries, profile: { xp, selected_title, last_record_bonus_date } }` 保存为文件（全量未删除条目 + 等级经验、当前展示称号与每日记录加分日期）。
+- 导入：校验 `schemaVersion` 与必填字段（`profile` 字段允许缺省，兼容只含条目的旧备份）→ entries 按 id 新增或更新（`updated_at` 更新者覆盖；本地已软删除而备份中存在的条目会被恢复）；`profile` 存在时恢复 `settings.xp`、`selected_title`（未解锁则回退最高已解锁）与 `last_record_bonus_date`；**导入过程不发放任何经验**；整次导入在单个事务中完成；导入前提示将覆盖同 id 条目并恢复等级经验。
 
 ### 5.9 等级与称号
 
