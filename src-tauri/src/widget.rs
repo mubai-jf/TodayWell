@@ -4,6 +4,10 @@ use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 
 const WIDGET_W: f64 = 300.0;
 const WIDGET_H: f64 = 380.0;
+const MIN_W: f64 = 220.0;
+const MIN_H: f64 = 200.0;
+const MAX_W: f64 = 520.0;
+const MAX_H: f64 = 640.0;
 
 pub fn current_visible(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
@@ -25,6 +29,19 @@ fn saved_position(app: &AppHandle) -> Option<(f64, f64)> {
     }
 }
 
+fn saved_size(app: &AppHandle) -> (f64, f64) {
+    let state = app.state::<AppState>();
+    let guard = state.db.lock();
+    let (w, h) = match guard.ok() {
+        Some(conn) => (
+            settings::i64_opt(&conn, "widget_w").unwrap_or(WIDGET_W as i64) as f64,
+            settings::i64_opt(&conn, "widget_h").unwrap_or(WIDGET_H as i64) as f64,
+        ),
+        None => (WIDGET_W, WIDGET_H),
+    };
+    (w.clamp(MIN_W, MAX_W), h.clamp(MIN_H, MAX_H))
+}
+
 fn default_position(app: &AppHandle) -> (f64, f64) {
     if let Ok(Some(monitor)) = app.primary_monitor() {
         let scale = monitor.scale_factor();
@@ -39,10 +56,13 @@ fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
         return Ok(w);
     }
     let (x, y) = saved_position(app).unwrap_or_else(|| default_position(app));
+    let (w, h) = saved_size(app);
     let win = WebviewWindowBuilder::new(app, "widget", WebviewUrl::App("index.html".into()))
         .title("今日事")
-        .inner_size(WIDGET_W, WIDGET_H)
-        .resizable(false)
+        .inner_size(w, h)
+        .min_inner_size(MIN_W, MIN_H)
+        .max_inner_size(MAX_W, MAX_H)
+        .resizable(true)
         .decorations(false)
         .transparent(true)
         .skip_taskbar(true)
@@ -54,8 +74,8 @@ fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
 
     let handle = app.clone();
     let window = win.clone();
-    win.on_window_event(move |event| {
-        if let WindowEvent::Moved(pos) = event {
+    win.on_window_event(move |event| match event {
+        WindowEvent::Moved(pos) => {
             let scale = window.scale_factor().unwrap_or(1.0);
             let lx = (pos.x as f64 / scale).round() as i64;
             let ly = (pos.y as f64 / scale).round() as i64;
@@ -66,6 +86,18 @@ fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
                 let _ = settings::set_i64(&conn, "widget_y", ly);
             }
         }
+        WindowEvent::Resized(size) => {
+            let scale = window.scale_factor().unwrap_or(1.0);
+            let lw = ((size.width as f64 / scale).round() as i64).clamp(MIN_W as i64, MAX_W as i64);
+            let lh = ((size.height as f64 / scale).round() as i64).clamp(MIN_H as i64, MAX_H as i64);
+            let state = handle.state::<AppState>();
+            let guard = state.db.lock();
+            if let Ok(conn) = guard {
+                let _ = settings::set_i64(&conn, "widget_w", lw);
+                let _ = settings::set_i64(&conn, "widget_h", lh);
+            }
+        }
+        _ => {}
     });
     Ok(win)
 }

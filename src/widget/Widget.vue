@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { UnlistenFn } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { api } from '../api'
 import type { Entry } from '../types'
 import { nowTimeStr, todayStr } from '../lib/date'
@@ -50,15 +51,23 @@ async function complete(e: Entry) {
 function open(id?: string) {
   void api.widget.openMain(id)
 }
+
+function startResize(e: PointerEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  void getCurrentWindow()
+    .startResizeDragging('SouthEast')
+    .catch(() => {})
+}
 </script>
 
 <template>
-  <div class="widget">
-    <div class="wh">
+  <div class="widget" data-tauri-drag-region>
+    <div class="wh" data-tauri-drag-region>
       <b @click="open()">今日事</b>
-      <span>{{ dateLabel }}</span>
+      <span data-tauri-drag-region>{{ dateLabel }}</span>
     </div>
-    <div class="list">
+    <div class="list" data-tauri-drag-region>
       <div v-for="e in todayTodos" :key="e.id" class="item">
         <button type="button" class="chk" aria-label="完成" @click.stop="complete(e)"></button>
         <button type="button" class="body" @click="open(e.id)">
@@ -78,11 +87,13 @@ function open(id?: string) {
       </p>
     </div>
     <div class="wfoot" @click="open()">今天也要好好爱自己</div>
+    <div class="resize-handle" title="拖动调整大小" @pointerdown="startResize"></div>
   </div>
 </template>
 
 <style scoped>
 .widget {
+  position: relative;
   height: 100%;
   background: var(--bg);
   border: 1px solid var(--line);
@@ -93,6 +104,29 @@ function open(id?: string) {
   flex-direction: column;
   overflow: hidden;
   user-select: none;
+}
+.resize-handle {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  z-index: 5;
+  touch-action: none;
+  border-radius: 0 0 14px 0;
+  background: linear-gradient(
+    135deg,
+    transparent 0,
+    transparent 52%,
+    rgba(160, 150, 130, 0.45) 52%,
+    rgba(160, 150, 130, 0.45) 56%,
+    transparent 56%,
+    transparent 68%,
+    rgba(160, 150, 130, 0.45) 68%,
+    rgba(160, 150, 130, 0.45) 72%,
+    transparent 72%
+  );
 }
 .wh {
   display: flex;
