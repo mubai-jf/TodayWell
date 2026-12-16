@@ -408,11 +408,12 @@ function onCellClick(key: string, inMonth: boolean) {
 }
 .dots {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 6px;
+  bottom: 6px;
   display: flex;
-  gap: 3px;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
 }
 .dot {
   width: 6px;
