@@ -11,9 +11,22 @@ pub struct AppLifecycle {
 
 pub fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
         let _ = w.unminimize();
+        let _ = w.show();
         let _ = w.set_focus();
+        #[cfg(target_os = "macos")]
+        {
+            // 其他应用在前台时，需要显式激活本应用才能把主窗口带到最前
+            let win = w.clone();
+            let _ = app.run_on_main_thread(move || {
+                let mtm = unsafe { objc2_foundation::MainThreadMarker::new_unchecked() };
+                let ns_app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+                #[allow(deprecated)]
+                ns_app.activateIgnoringOtherApps(true);
+                let _ = win.show();
+                let _ = win.set_focus();
+            });
+        }
     }
 }
 
@@ -24,8 +37,7 @@ pub fn toggle_main(app: &AppHandle) {
         if visible && focused {
             let _ = w.hide();
         } else {
-            let _ = w.show();
-            let _ = w.set_focus();
+            show_main(app);
         }
     }
 }
