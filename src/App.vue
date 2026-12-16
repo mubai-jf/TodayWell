@@ -15,6 +15,8 @@ const profileStore = useProfileStore()
 
 const showTitles = ref(false)
 const showSettings = ref(false)
+const showYear = ref(false)
+const showMonth = ref(false)
 const quote = ref(dailyQuote(todayStr()))
 let quoteTimer: number | undefined
 let toastTimer: number | undefined
@@ -28,12 +30,20 @@ const years = computed(() => {
 })
 const months = Array.from({ length: 12 }, (_, i) => i + 1)
 
-function onYearChange(e: Event) {
-  const year = Number((e.target as HTMLSelectElement).value)
+function toggleYear() {
+  showMonth.value = false
+  showYear.value = !showYear.value
+}
+function toggleMonth() {
+  showYear.value = false
+  showMonth.value = !showMonth.value
+}
+function pickYear(year: number) {
+  showYear.value = false
   void store.setMonth(year, store.viewMonth)
 }
-function onMonthChange(e: Event) {
-  const month = Number((e.target as HTMLSelectElement).value)
+function pickMonth(month: number) {
+  showMonth.value = false
   void store.setMonth(store.viewYear, month)
 }
 
@@ -71,14 +81,42 @@ onUnmounted(() => {
       <div class="month-nav">
         <button class="navbtn" title="上个月" @click="store.prevMonth()">‹</button>
         <span class="month-title">
-          <select class="month-select" :value="store.viewYear" @change="onYearChange">
-            <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
-          </select>
-          年
-          <select class="month-select" :value="store.viewMonth" @change="onMonthChange">
-            <option v-for="m in months" :key="m" :value="m">{{ m }}</option>
-          </select>
-          月
+          <span class="picker">
+            <button type="button" class="picker-btn" @click="toggleYear">{{ store.viewYear }} 年</button>
+            <template v-if="showYear">
+              <div class="picker-backdrop" @click="showYear = false"></div>
+              <div class="picker-pop year-pop">
+                <button
+                  v-for="y in years"
+                  :key="y"
+                  type="button"
+                  class="picker-item"
+                  :class="{ sel: y === store.viewYear }"
+                  @click="pickYear(y)"
+                >
+                  {{ y }}
+                </button>
+              </div>
+            </template>
+          </span>
+          <span class="picker">
+            <button type="button" class="picker-btn" @click="toggleMonth">{{ store.viewMonth }} 月</button>
+            <template v-if="showMonth">
+              <div class="picker-backdrop" @click="showMonth = false"></div>
+              <div class="picker-pop month-pop">
+                <button
+                  v-for="m in months"
+                  :key="m"
+                  type="button"
+                  class="picker-item"
+                  :class="{ sel: m === store.viewMonth }"
+                  @click="pickMonth(m)"
+                >
+                  {{ m }} 月
+                </button>
+              </div>
+            </template>
+          </span>
         </span>
         <button class="navbtn" title="下个月" @click="store.nextMonth()">›</button>
         <button class="pill mint" @click="store.goToday()">回到今天</button>
@@ -124,6 +162,69 @@ onUnmounted(() => {
 .panel-col {
   min-height: 0;
   height: 100%;
+}
+.picker {
+  position: relative;
+  display: inline-block;
+}
+.picker-btn {
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.picker-btn:hover {
+  background: #fff3e0;
+}
+.picker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+.picker-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 31;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 10px;
+  display: grid;
+  gap: 4px;
+}
+.year-pop {
+  width: 198px;
+  grid-template-columns: repeat(3, 1fr);
+}
+.month-pop {
+  width: 228px;
+  grid-template-columns: repeat(4, 1fr);
+}
+.picker-item {
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  padding: 7px 0;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.picker-item:hover {
+  background: #f4faf6;
+}
+.picker-item.sel {
+  background: var(--mint);
+  color: var(--mint-ink);
+  font-weight: 700;
 }
 .levelup-toast {
   position: fixed;
