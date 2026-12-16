@@ -223,7 +223,8 @@ h3 {
 .field-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 8px;
   margin-bottom: 4px;
 }
 .field-head > span {
