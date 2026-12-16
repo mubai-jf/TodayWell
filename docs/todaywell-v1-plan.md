@@ -19,6 +19,7 @@
 - 条目字段最小集：`id, kind, date, time, title, content, reminder_at, reminder_fired, done_at, deleted_at, created_at, updated_at`。
 - 提醒常量：`SCAN_INTERVAL_MS = 30_000`；`CATCH_UP_WINDOW_MS = 24 * 60 * 60 * 1000`。
 - 经验常量：`XP_TODO_DONE = 10`、`XP_DAILY_RECORD = 5`、`WEEKLY_TODO_XP_LIMIT = 15`；升级成本 `50 + (level - 1) * 30`；经验只加不扣；每条待办完成经验只发一次，每日记录经验每天只发一次；完成经验按本地时间自然周（周一起始）最多 15 条计经验，超出只完成不加经验。
+- 等级与称号：封顶 15 级（`MAX_LEVEL = 15`），满级累计 3430 经验；称号 10 个：Lv.1 小芽芽、Lv.2 新芽、Lv.3 小树苗、Lv.5 向阳苗、Lv.7 小青藤、Lv.9 会开花、Lv.11 小果树、Lv.13 常青树、Lv.14 小太阳、Lv.15 今日之星。
 - V1 不含：同步/账号/网络请求/手机端/日程时间段/重复规则/签名公证/搜索/标签/多主题。
 - 不新增未列出的原生依赖；不签名不公证。
 - 除注明外命令在项目根 `TodayWell/` 执行，包管理器 npm。仓库已初始化，远程 `origin = git@github.com:mubai-jf/TodayWell.git`，分支 `main`。
@@ -312,11 +313,13 @@ widget: { openMain(entryId?: string): void }
 export const XP_TODO_DONE = 10
 export const XP_DAILY_RECORD = 5
 export const WEEKLY_TODO_XP_LIMIT = 15
+export const MAX_LEVEL = 15                            // 满级累计 3430 经验
 export interface Title { id: string; name: string; minLevel: number }
-export const TITLES: Title[]   // 约 10 个可爱称呼，minLevel 分段递增（如 1,2,3,5,7,9,12,15,18,20）
-export function levelStartXp(level: number): number    // Lv.1 = 0；升到 L+1 成本 50 + (L-1)*30；levelStartXp(L) = Σ_{k=1}^{L-1}(50+(k-1)*30)
-export function levelForXp(xp: number): number         // 满足 levelStartXp(L) <= xp 的最大 L（≥1）
-export function nextLevelXp(xp: number): number        // levelStartXp(levelForXp(xp) + 1)
+export const TITLES: Title[]   // 10 个：Lv.1 小芽芽、2 新芽、3 小树苗、5 向阳苗、7 小青藤、9 会开花、11 小果树、13 常青树、14 小太阳、15 今日之星
+                               // id 用英文 slug：sprout / new-leaf / sapling / sunny-seedling / vine / bloom / fruit-tree / evergreen / little-sun / star-of-today
+export function levelStartXp(level: number): number    // Lv.1 = 0；升到 L+1 成本 50 + (L-1)*30；levelStartXp(L) = Σ_{k=1}^{L-1}(50+(k-1)*30)；levelStartXp(15) = 3430
+export function levelForXp(xp: number): number         // 满足 levelStartXp(L) <= xp 的最大 L，范围 1..MAX_LEVEL（满级后封顶 15）
+export function nextLevelXp(xp: number): number        // 未满级：levelStartXp(level + 1)；满级：levelStartXp(MAX_LEVEL)
 export function titlesForLevel(level: number): Title[] // TITLES.filter(t => t.minLevel <= level)
 export function weekRange(nowMs: number): { from: number; to: number }  // 本地时间本周一 00:00 ~ 下周一 00:00 的 UTC 毫秒
 ```
@@ -342,7 +345,7 @@ export function createProfileService(deps: {
 - preload/`api.ts` 补充 `profile: { get(): Promise<ProfileState>; setTitle(id: string): Promise<ProfileState>; onChanged(cb: (s: ProfileState) => void): () => void; onLevelUp(cb: (p: { level: number; newTitles: Title[] }) => void): () => void }`。
 
 **Tests:**
-- `levels.test.ts`：`levelForXp(0) === 1`；`levelForXp(levelStartXp(2) - 1) === 1` 且 `levelForXp(levelStartXp(2)) === 2`；3 级边界同理；`nextLevelXp` 单调；`titlesForLevel` 随等级增长且至少 1 个；`weekRange`：用本地时间构造周三 `new Date(2026, 11, 16, 10, 0)`，断言 from 为 2026-12-14 00:00 本地、to 为 2026-12-21 00:00 本地，且周日 23:59 仍属当周。
+- `levels.test.ts`：`levelForXp(0) === 1`；`levelForXp(levelStartXp(2) - 1) === 1` 且 `levelForXp(levelStartXp(2)) === 2`；3 级边界同理；`levelStartXp(15) === 3430`；`levelForXp(3429) === 14`、`levelForXp(3430) === 15`、`levelForXp(99999) === 15`；`nextLevelXp(3430) === 3430` 且未满级时单调递增；`TITLES.length === 10` 且 `TITLES.map(t => t.minLevel)` 为 `[1,2,3,5,7,9,11,13,14,15]`；`titlesForLevel` 随等级增长且 Lv.15 时返回全部 10 个；`weekRange`：用本地时间构造周三 `new Date(2026, 11, 16, 10, 0)`，断言 from 为 2026-12-14 00:00 本地、to 为 2026-12-21 00:00 本地，且周日 23:59 仍属当周。
 - `profile.test.ts`（内存 SQLite + 注入 clock/today 假值）：完成待办 +10 且同一条二次调用不再加；取消后再勾不重复加；同一天创建两条记录只 +5 一次，第二天再创建再 +5；本周第 15 条仍 +10，第 16 条返回 `quotaExceeded: true` 且 xp 不变、`xp_awarded_at` 仍为 NULL；把注入时钟推到下周一后额度重置可再拿；跨过阈值时 `leveledUp === true` 且 `profileLevelUp` 含新解锁称号；`selectTitle` 选未解锁抛 `TITLE_LOCKED`、选已解锁成功并持久化。
 
 - [ ] **Step 1: 写 levels.test.ts / profile.test.ts 失败测试，运行确认失败**
@@ -360,7 +363,7 @@ export function createProfileService(deps: {
 
 **Interfaces:**
 - Produces：`useProfileStore()` state `profile: ProfileState | null`、`levelUpToast: { level: number; newTitles: Title[] } | null`；actions `init()`（读 `profile.get()` 并订阅 `onChanged` / `onLevelUp`）、`selectTitle(id)`（调 `api.profile.setTitle(id)`）、`dismissLevelUp()`。
-- `LevelBadge.vue`：顶栏显示 `Lv.{level}` + 当前称号名 + 细进度条（`(xp - levelStartXp(level)) / (nextLevelXp - levelStartXp(level))`）；点击 emit `open-panel`。
+- `LevelBadge.vue`：顶栏显示 `Lv.{level}` + 当前称号名 + 细进度条（未满级 `ratio = (xp - levelStartXp(level)) / (nextLevelXp(xp) - levelStartXp(level))`；满级 `ratio = 1` 且显示“已满级”）；点击 emit `open-panel`。
 - `TitlePanel.vue`：弹出面板列出全部 TITLES（已解锁可点击切换、未解锁置灰显示所需等级），当前称号有选中标记；顶部显示“本周完成经验 {weeklyDoneCount}/{weeklyLimit}”，满额时提示“本周经验额度已用完，下周继续”；关闭按钮。
 - 升级祝贺：收到 `onLevelUp` 时在屏幕中上方弹出圆角提示卡（“升到 Lv.{level} 啦！” + 新解锁称号名 + 暖心一句），约 3 秒自动消失；样式沿用清新主题。
 
@@ -501,5 +504,5 @@ export function importEntries(repo: EntriesRepo, filePath: string): Promise<Impo
 ## Self-Review 记录
 
 - **Spec coverage**：界面/月历→Task 7–8；详情与表单→Task 9；逾期顺延/置灰/取消→Task 10；每日一句与完成反馈→Task 11；等级规则与经验服务→Task 12；等级界面/称号切换/额度展示→Task 13；到点提醒→Task 14；托盘/单实例→Task 15；自启→Task 16；挂件→Task 17；导出导入→Task 18；打包验收→Task 19；数据模型与 V2 预留→Task 2–4。无缺口。
-- **Placeholder scan**：无 TBD/TODO；提醒默认预填规则（完成日期当天 09:00）、逾期展示范围（仅今天面板与挂件）、汇总阈值（>1 条合并）、每周完成经验额度 15 次（周一起始自然周）均已写死。
+- **Placeholder scan**：无 TBD/TODO；提醒默认预填规则（完成日期当天 09:00）、逾期展示范围（仅今天面板与挂件）、汇总阈值（>1 条合并）、每周完成经验额度 15 次（周一起始自然周）、15 级封顶与称号解锁等级表（1,2,3,5,7,9,11,13,14,15）均已写死。
 - **Type consistency**：`Entry`/`EntryInput`/`EntryPatch`/`ProfileState`/`Title`/`CH`/`window.todaywell` 在 Task 2/4/6/12/13/14/17/18 中一致；`repo` 方法名（`allForReminder`、`findIncludingDeleted`、`upsertFromBackup`、`claimTodoXp`、`countTodoXpAwardedBetween`）与使用处一致。
