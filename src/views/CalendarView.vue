@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useEntriesStore } from '../stores/entries'
 import { countByDate, monthGrid } from '../lib/calendar'
 import { dayMark } from '../lib/holidays'
@@ -7,6 +7,34 @@ import { pad2 } from '../lib/date'
 
 const store = useEntriesStore()
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
+
+const root = ref<HTMLElement | null>(null)
+let wheelAccumX = 0
+let lastSwitchAt = 0
+
+function onWheel(e: WheelEvent) {
+  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return
+  e.preventDefault()
+  const now = performance.now()
+  if (now - lastSwitchAt < 520) {
+    wheelAccumX = 0
+    return
+  }
+  wheelAccumX += e.deltaX
+  if (Math.abs(wheelAccumX) >= 60) {
+    if (wheelAccumX > 0) void store.nextMonth()
+    else void store.prevMonth()
+    wheelAccumX = 0
+    lastSwitchAt = now
+  }
+}
+
+onMounted(() => {
+  root.value?.addEventListener('wheel', onWheel, { passive: false })
+})
+onBeforeUnmount(() => {
+  root.value?.removeEventListener('wheel', onWheel)
+})
 
 const currentYm = computed(() => `${store.viewYear}-${pad2(store.viewMonth)}`)
 const weeks = computed(() => monthGrid(store.viewYear, store.viewMonth))
@@ -58,7 +86,7 @@ function onCellClick(key: string, inMonth: boolean) {
 </script>
 
 <template>
-  <div class="calendar-wrap">
+  <div ref="root" class="calendar-wrap">
     <div class="grid7 wk-row">
       <div v-for="w in WEEKDAYS" :key="w" class="wk">{{ w }}</div>
     </div>
@@ -201,6 +229,10 @@ function onCellClick(key: string, inMonth: boolean) {
   color: var(--muted);
   margin-top: 8px;
 }
+.lg-work {
+  background: var(--work-bg);
+  border: 1px solid var(--work-line);
+}
 .lg {
   display: inline-block;
   width: 10px;
@@ -213,7 +245,8 @@ function onCellClick(key: string, inMonth: boolean) {
   background: #ffd9d9;
 }
 .lg-work {
-  background: #f5e3b8;
+  background: var(--work-bg);
+  border: 1px solid var(--work-line);
 }
 .lg-week {
   background: #f3b9b9;
