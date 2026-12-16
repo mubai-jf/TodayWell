@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue'
 import { useEntriesStore } from './stores/entries'
 import CalendarView from './views/CalendarView.vue'
+import DayPanel from './views/DayPanel.vue'
 
 const store = useEntriesStore()
 
@@ -51,7 +52,10 @@ onMounted(() => {
     </header>
 
     <main class="content">
-      <CalendarView />
+      <div class="main-grid">
+        <CalendarView class="cal-col" />
+        <DayPanel class="panel-col" />
+      </div>
     </main>
 
     <footer class="footer"></footer>
@@ -59,9 +63,22 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.placeholder {
-  color: var(--muted);
-  text-align: center;
-  padding: 80px 0;
+.main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+  gap: 20px;
+  min-height: 100%;
+  align-items: stretch;
+}
+.cal-col {
+  min-height: 0;
+}
+.panel-col {
+  min-height: 0;
+}
+@media (max-width: 820px) {
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

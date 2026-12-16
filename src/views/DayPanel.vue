@@ -1,0 +1,301 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import type { Entry } from '../types'
+import { useEntriesStore } from '../stores/entries'
+import { dayMark } from '../lib/holidays'
+import TodoForm from '../components/TodoForm.vue'
+import NoteForm from '../components/NoteForm.vue'
+
+const store = useEntriesStore()
+const WEEK = ['日', '一', '二', '三', '四', '五', '六']
+
+const todoModal = ref(false)
+const noteModal = ref(false)
+const editingTodo = ref<Entry | null>(null)
+const editingNote = ref<Entry | null>(null)
+
+const dateTitle = computed(() => {
+  const [y, m, d] = store.selectedDate.split('-').map(Number)
+  const wd = WEEK[new Date(y, m - 1, d).getDay()]
+  return `${m}月${d}日 星期${wd}`
+})
+
+const holidayTag = computed(() => {
+  const mark = dayMark(store.selectedDate)
+  if (mark.type === 'holiday') return { text: mark.name, cls: 'hol' }
+  if (mark.type === 'workday') return { text: '调休补班', cls: 'over' }
+  return null
+})
+
+const pendingTodos = computed(() =>
+  store.dayEntries.filter((e) => e.kind === 'todo' && e.done_at === null),
+)
+const doneTodos = computed(() =>
+  store.dayEntries.filter((e) => e.kind === 'todo' && e.done_at !== null),
+)
+const notes = computed(() => store.dayEntries.filter((e) => e.kind === 'note'))
+
+function openNewTodo() {
+  editingTodo.value = null
+  todoModal.value = true
+}
+function openEditTodo(e: Entry) {
+  editingTodo.value = e
+  todoModal.value = true
+}
+function openNewNote() {
+  editingNote.value = null
+  noteModal.value = true
+}
+function openEditNote(e: Entry) {
+  editingNote.value = e
+  noteModal.value = true
+}
+function toggleDone(e: Entry) {
+  void store.setDone(e.id, e.done_at === null)
+}
+</script>
+
+<template>
+  <aside class="day-panel card">
+    <header class="panel-head">
+      <h3>
+        {{ dateTitle }}
+        <span v-if="holidayTag" class="tag" :class="holidayTag.cls">{{ holidayTag.text }}</span>
+      </h3>
+      <span class="hint">{{ store.selectedDate === store.today ? '今天' : '已选' }}</span>
+    </header>
+
+    <div class="panel-body">
+      <section v-if="store.selectedDate === store.today && store.overdueTodos.length > 0" class="group overdue">
+        <div class="group-title">逾期待办</div>
+        <div v-for="e in store.overdueTodos" :key="e.id" class="item">
+          <button
+            type="button"
+            class="chk"
+            :class="{ on: e.done_at !== null }"
+            :aria-label="e.done_at === null ? '完成' : '取消完成'"
+            @click="toggleDone(e)"
+          >
+            <span v-if="e.done_at !== null">✓</span>
+          </button>
+          <button type="button" class="item-body" @click="openEditTodo(e)">
+            <span class="t"> {{ e.title }} </span>
+          </button>
+        </div>
+      </section>
+
+      <section class="group">
+        <div v-if="pendingTodos.length > 0" class="group-title">待办</div>
+        <div v-for="e in pendingTodos" :key="e.id" class="item">
+          <button
+            type="button"
+            class="chk"
+            :class="{ on: e.done_at !== null }"
+            aria-label="完成"
+            @click="toggleDone(e)"
+          >
+            <span v-if="e.done_at !== null">✓</span>
+          </button>
+          <button type="button" class="item-body" @click="openEditTodo(e)">
+            <span class="t">{{ e.title }}</span>
+            <span v-if="e.time" class="tag">{{ e.time }}</span>
+            <span v-if="e.reminder_at !== null" class="bell" title="到点提醒">🔔</span>
+          </button>
+        </div>
+      </section>
+
+      <section v-if="doneTodos.length > 0" class="group">
+        <div class="group-title">已完成</div>
+        <div v-for="e in doneTodos" :key="e.id" class="item done">
+          <button type="button" class="chk on" aria-label="取消完成" @click="toggleDone(e)">✓</button>
+          <button type="button" class="item-body" @click="openEditTodo(e)">
+            <span class="t">{{ e.title }}</span>
+          </button>
+        </div>
+      </section>
+
+      <section v-if="notes.length > 0" class="group">
+        <div class="group-title">备注</div>
+        <button
+          v-for="e in notes"
+          :key="e.id"
+          type="button"
+          class="note"
+          @click="openEditNote(e)"
+        >
+          {{ e.content }}
+        </button>
+      </section>
+
+      <p v-if="store.dayEntries.length === 0 && store.overdueTodos.length === 0" class="empty">
+        今天还没有记录，点「＋」记下第一条吧
+      </p>
+    </div>
+
+    <footer class="panel-actions">
+      <button type="button" class="pill mint" @click="openNewTodo">＋ 待办</button>
+      <button type="button" class="pill pink" @click="openNewNote">＋ 备注</button>
+    </footer>
+
+    <TodoForm
+      v-if="todoModal"
+      :entry="editingTodo"
+      :date="store.selectedDate"
+      @close="todoModal = false"
+    />
+    <NoteForm
+      v-if="noteModal"
+      :entry="editingNote"
+      :date="store.selectedDate"
+      @close="noteModal = false"
+    />
+  </aside>
+</template>
+
+<style scoped>
+.day-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 18px;
+  max-height: 100%;
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  flex: none;
+}
+.panel-head h3 {
+  font-size: 15px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+.tag {
+  display: inline-block;
+  font-size: 11px;
+  border-radius: 99px;
+  padding: 1px 7px;
+  background: var(--butter);
+  color: var(--butter-ink);
+  margin-left: 4px;
+}
+.tag.hol {
+  background: #ffe4e4;
+  color: var(--holiday-ink);
+}
+.tag.over {
+  background: #ffe3cf;
+  color: #c1732d;
+}
+.panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.group {
+  margin-top: 8px;
+}
+.group-title {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 4px 0 2px;
+}
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px dashed #f3eee4;
+}
+.item:last-child {
+  border-bottom: none;
+}
+.chk {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid #d9d3c5;
+  background: #fff;
+  flex: none;
+  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #fff;
+  padding: 0;
+}
+.chk.on {
+  background: var(--mint-deep);
+  border-color: var(--mint-deep);
+}
+.item-body {
+  flex: 1;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 0;
+  font-size: 14px;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.done .t {
+  color: #c6c1b6;
+  text-decoration: line-through;
+}
+.done .item-body {
+  color: #c6c1b6;
+}
+.bell {
+  font-size: 12px;
+  color: #cdb98a;
+  margin-left: 4px;
+}
+.note {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: #fffdf8;
+  border: 1px solid #f2ece0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #6e6b62;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 8px;
+  font-family: inherit;
+}
+.empty {
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  padding: 28px 0;
+}
+.panel-actions {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #f3eee4;
+}
+.panel-actions .pill {
+  padding: 7px 14px;
+  font-size: 13px;
+}
+</style>

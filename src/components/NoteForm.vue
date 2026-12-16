@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import type { Entry } from '../types'
+import { useEntriesStore } from '../stores/entries'
+
+const props = defineProps<{ entry?: Entry | null; date: string }>()
+const emit = defineEmits<{ (e: 'close'): void }>()
+const store = useEntriesStore()
+
+const content = ref(props.entry?.content ?? '')
+const error = ref('')
+
+async function save() {
+  const text = content.value
+  if (!text.trim()) {
+    error.value = '写点什么再保存吧'
+    return
+  }
+  error.value = ''
+  if (props.entry) {
+    await store.update(props.entry.id, { content: text })
+  } else {
+    await store.create({ kind: 'note', date: props.date, content: text })
+  }
+  emit('close')
+}
+
+async function remove() {
+  if (!props.entry) return
+  if (!confirm('确定删除这条备注吗？')) return
+  await store.remove(props.entry.id)
+  emit('close')
+}
+</script>
+
+<template>
+  <div class="modal-mask" @click.self="emit('close')">
+    <div class="modal-card">
+      <h3>{{ entry ? '编辑备注' : '新建备注' }}</h3>
+      <label class="field">
+        <span>内容</span>
+        <textarea
+          v-model="content"
+          class="input textarea"
+          placeholder="记一点随想…"
+          autofocus
+        ></textarea>
+      </label>
+      <p v-if="error" class="error">{{ error }}</p>
+      <div class="btnrow">
+        <button v-if="entry" type="button" class="pill ghost danger" @click="remove">删除</button>
+        <span style="flex: 1"></span>
+        <button type="button" class="pill ghost" @click="emit('close')">取消</button>
+        <button type="button" class="pill pink" @click="save">保存</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(74, 74, 66, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 24px;
+}
+.modal-card {
+  width: 440px;
+  max-width: 100%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  padding: 18px 20px;
+}
+h3 {
+  font-size: 15px;
+  margin: 0 0 14px;
+}
+.field {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.field > span {
+  display: block;
+  margin-bottom: 4px;
+}
+.input {
+  width: 100%;
+  border: 1px solid #ede7da;
+  background: #fffdf9;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: #5b584f;
+  font-family: inherit;
+  outline: none;
+}
+.input:focus {
+  border-color: var(--mint-deep);
+}
+.textarea {
+  min-height: 100px;
+  line-height: 1.7;
+  resize: vertical;
+  white-space: pre-wrap;
+}
+.error {
+  color: #c46a6a;
+  font-size: 12px;
+  margin: 4px 0 0;
+}
+.btnrow {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+  align-items: center;
+}
+.btnrow .pill {
+  padding: 7px 14px;
+  font-size: 13px;
+}
+.danger {
+  color: #c46a6a;
+}
+</style>
