@@ -79,12 +79,14 @@ export const useEntriesStore = defineStore('entries', {
       await this.loadDay()
     },
     async create(input: EntryInput) {
-      await api.entries.create(input)
+      const entry = await api.entries.create(input)
       await this.reload()
+      return entry
     },
     async update(id: string, patch: EntryPatch) {
-      await api.entries.update(id, patch)
+      const entry = await api.entries.update(id, patch)
       await this.reload()
+      return entry
     },
     async remove(id: string) {
       await api.entries.remove(id)

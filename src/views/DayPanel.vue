@@ -4,9 +4,9 @@ import type { UnlistenFn } from '@tauri-apps/api/event'
 import type { Entry } from '../types'
 import { api } from '../api'
 import { useEntriesStore } from '../stores/entries'
-import { dayMark } from '../lib/holidays'
+import { dayMark, isRestDay } from '../lib/holidays'
 import { overdueSourceLabel } from '../lib/todos'
-import { randomEncourage } from '../lib/quotes'
+import { randomEncourage, restDayEncourage } from '../lib/quotes'
 import TodoForm from '../components/TodoForm.vue'
 import NoteForm from '../components/NoteForm.vue'
 
@@ -74,15 +74,26 @@ onUnmounted(() => {
   unlistenFocus?.()
 })
 
+function showEncourage(text: string) {
+  encourage.value = text
+  if (encourageTimer !== undefined) window.clearTimeout(encourageTimer)
+  encourageTimer = window.setTimeout(() => {
+    encourage.value = null
+  }, 2500)
+}
+
+function onSaved(info: { entry: Entry; created: boolean }) {
+  if (!info.created) return
+  if (isRestDay(info.entry.date)) {
+    showEncourage(restDayEncourage())
+  }
+}
+
 async function toggleDone(e: Entry) {
   const markingDone = e.done_at === null
   await store.setDone(e.id, markingDone)
   if (markingDone) {
-    encourage.value = randomEncourage()
-    if (encourageTimer !== undefined) window.clearTimeout(encourageTimer)
-    encourageTimer = window.setTimeout(() => {
-      encourage.value = null
-    }, 2500)
+    showEncourage(randomEncourage())
   }
 }
 </script>
@@ -179,12 +190,14 @@ async function toggleDone(e: Entry) {
       :entry="editingTodo"
       :date="store.selectedDate"
       @close="todoModal = false"
+      @saved="onSaved"
     />
     <NoteForm
       v-if="noteModal"
       :entry="editingNote"
       :date="store.selectedDate"
       @close="noteModal = false"
+      @saved="onSaved"
     />
   </aside>
 </template>

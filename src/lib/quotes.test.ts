@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { DAILY_QUOTES, ENCOURAGE_QUOTES, dailyQuote, randomEncourage } from './quotes'
+import {
+  DAILY_QUOTES,
+  ENCOURAGE_QUOTES,
+  RESTDAY_QUOTES,
+  dailyQuote,
+  randomEncourage,
+  restDayEncourage,
+} from './quotes'
 
 describe('quotes', () => {
   it('pools are non-empty', () => {
@@ -16,5 +23,11 @@ describe('quotes', () => {
   it('randomEncourage always returns a pool item', () => {
     expect(ENCOURAGE_QUOTES).toContain(randomEncourage(() => 0))
     expect(ENCOURAGE_QUOTES).toContain(randomEncourage(() => 0.999999))
+  })
+
+  it('restDayEncourage returns a rest-day warm message', () => {
+    expect(RESTDAY_QUOTES.length).toBeGreaterThanOrEqual(8)
+    expect(RESTDAY_QUOTES).toContain(restDayEncourage(() => 0))
+    expect(RESTDAY_QUOTES).toContain(restDayEncourage(() => 0.999999))
   })
 })

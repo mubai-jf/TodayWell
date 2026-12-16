@@ -5,7 +5,10 @@ import { useEntriesStore } from '../stores/entries'
 import { pad2 } from '../lib/date'
 
 const props = defineProps<{ entry?: Entry | null; date: string }>()
-const emit = defineEmits<{ (e: 'close'): void }>()
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'saved', info: { entry: Entry; created: boolean }): void
+}>()
 const store = useEntriesStore()
 
 function defaultReminderInput(dateStr: string): string {
@@ -52,20 +55,22 @@ async function save() {
   }
   error.value = ''
   if (props.entry) {
-    await store.update(props.entry.id, {
+    const saved = await store.update(props.entry.id, {
       date: date.value,
       time: time.value || null,
       title: t,
       reminder_at: reminderAt,
     })
+    emit('saved', { entry: saved, created: false })
   } else {
-    await store.create({
+    const saved = await store.create({
       kind: 'todo',
       date: date.value,
       time: time.value || null,
       title: t,
       reminder_at: reminderAt,
     })
+    emit('saved', { entry: saved, created: true })
   }
   emit('close')
 }

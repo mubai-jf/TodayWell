@@ -4,7 +4,10 @@ import type { Entry } from '../types'
 import { useEntriesStore } from '../stores/entries'
 
 const props = defineProps<{ entry?: Entry | null; date: string }>()
-const emit = defineEmits<{ (e: 'close'): void }>()
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'saved', info: { entry: Entry; created: boolean }): void
+}>()
 const store = useEntriesStore()
 
 const content = ref(props.entry?.content ?? '')
@@ -18,9 +21,11 @@ async function save() {
   }
   error.value = ''
   if (props.entry) {
-    await store.update(props.entry.id, { content: text })
+    const saved = await store.update(props.entry.id, { content: text })
+    emit('saved', { entry: saved, created: false })
   } else {
-    await store.create({ kind: 'note', date: props.date, content: text })
+    const saved = await store.create({ kind: 'note', date: props.date, content: text })
+    emit('saved', { entry: saved, created: true })
   }
   emit('close')
 }

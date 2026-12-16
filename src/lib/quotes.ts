@@ -56,6 +56,20 @@ export const ENCOURAGE_QUOTES: string[] = [
   '慢一点没关系，你一直在向前。',
 ]
 
+export const RESTDAY_QUOTES: string[] = [
+  '休息日还在认真记录，工作辛苦了，也别忘了好好休息呀。',
+  '周末还在努力，辛苦啦！记得给自己留一点放松的时间。',
+  '放假还惦记着事情，真是辛苦你了，慢慢来不着急。',
+  '非工作日还在记录，抱抱你，记得按时吃饭、早点休息。',
+  '辛苦啦，今天的你已经很努力了，剩下的明天再说吧。',
+  '休息日也在悄悄进步，但别忘了给自己放个小假。',
+  '忙里偷闲还能记上一笔，太不容易了，喝口热水歇一歇。',
+  '假期还在坚持，心疼你三秒钟，记得多陪陪自己。',
+  '辛苦了辛苦了，事情记下来就先放下，去享受今天吧。',
+  '休息日的小记录，也是认真生活的证据，抱抱你。',
+  '再忙也要照顾好自己呀，你已经做得很好了。',
+]
+
 function dayIndex(dateStr: string): number {
   const [y, m, d] = dateStr.split('-').map(Number)
   return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000)
@@ -69,4 +83,9 @@ export function dailyQuote(dateStr: string): string {
 export function randomEncourage(rand: () => number = Math.random): string {
   const idx = Math.min(ENCOURAGE_QUOTES.length - 1, Math.floor(rand() * ENCOURAGE_QUOTES.length))
   return ENCOURAGE_QUOTES[Math.max(0, idx)]
+}
+
+export function restDayEncourage(rand: () => number = Math.random): string {
+  const idx = Math.min(RESTDAY_QUOTES.length - 1, Math.floor(rand() * RESTDAY_QUOTES.length))
+  return RESTDAY_QUOTES[Math.max(0, idx)]
 }

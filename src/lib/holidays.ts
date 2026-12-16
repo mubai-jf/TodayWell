@@ -33,3 +33,8 @@ export function dayMark(dateStr: string): DayMark {
   if (dow === 0 || dow === 6) return { type: 'weekend' }
   return { type: 'normal' }
 }
+
+export function isRestDay(dateStr: string): boolean {
+  const mark = dayMark(dateStr)
+  return mark.type === 'holiday' || mark.type === 'weekend'
+}
