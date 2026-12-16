@@ -62,7 +62,8 @@ async function pick(id: string) {
           :title="isUnlocked(t.id) ? `选择「${t.name}」` : `Lv.${t.min_level} 解锁`"
           @click="pick(t.id)"
         >
-          {{ t.name }}
+          <span class="chip-name">{{ t.name }}</span>
+          <span class="chip-lv">Lv.{{ t.min_level }}</span>
           <span v-if="!isUnlocked(t.id)" class="lk">🔒</span>
         </button>
       </div>
@@ -154,7 +155,7 @@ async function pick(id: string) {
 }
 .chip {
   border-radius: 12px;
-  padding: 10px 6px;
+  padding: 8px 4px;
   text-align: center;
   font-size: 13px;
   background: var(--mint);
@@ -163,6 +164,24 @@ async function pick(id: string) {
   position: relative;
   border: none;
   font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.chip-name {
+  line-height: 1.3;
+}
+.chip-lv {
+  font-size: 10px;
+  font-weight: 500;
+  opacity: 0.75;
+  line-height: 1.2;
+}
+.chip.locked .chip-lv {
+  color: #b5afa1;
+  opacity: 1;
 }
 .chip.locked {
   background: #f5f1e9;
