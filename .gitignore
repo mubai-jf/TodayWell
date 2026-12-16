@@ -6,3 +6,4 @@ src-tauri/gen/
 *.db
 .DS_Store
 mac/
+windows/

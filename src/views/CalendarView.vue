@@ -9,6 +9,8 @@ import { pad2, shiftMonth } from '../lib/date'
 import { api } from '../api'
 
 const store = useEntriesStore()
+const isWindows =
+  typeof document !== 'undefined' && document.body.classList.contains('is-windows')
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
 
 const RANGE = 12
@@ -295,8 +297,50 @@ function createFromMenu(kind: 'todo' | 'note') {
                   <circle cx="20.2" cy="7" r="1.1" fill="#d9a23f" />
                   <path d="M5.5 19h13" stroke="#d9a23f" stroke-width="1.5" stroke-linecap="round" />
                 </svg>
-                <span v-else-if="doneIcon === 'hundred'" class="done-emoji">💯</span>
-                <span v-else class="done-emoji">☀️</span>
+                <template v-else-if="doneIcon === 'hundred'">
+                  <svg
+                    v-if="isWindows"
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    aria-hidden="true"
+                  >
+                    <text
+                      x="12"
+                      y="13.5"
+                      text-anchor="middle"
+                      font-family="Arial, 'Microsoft YaHei', sans-serif"
+                      font-size="12.5"
+                      font-weight="900"
+                      fill="#e05252"
+                    >100</text>
+                    <path
+                      d="M4 16.5h16M4 19.6h16"
+                      stroke="#e05252"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  <span v-else class="done-emoji">💯</span>
+                </template>
+                <template v-else>
+                  <svg
+                    v-if="isWindows"
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="4.2" fill="#ffd761" stroke="#e0a323" stroke-width="1.4" />
+                    <path
+                      d="M12 3.2v2.4M12 18.4v2.4M3.2 12h2.4M18.4 12h2.4M5.8 5.8l1.7 1.7M16.5 16.5l1.7 1.7M18.2 5.8l-1.7 1.7M7.5 16.5l-1.7 1.7"
+                      stroke="#e0a323"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                  <span v-else class="done-emoji">☀️</span>
+                </template>
               </span>
               <span v-if="c.label" class="hname">{{ c.label }}</span>
               <span v-else-if="c.subLabel" class="lunar" :class="{ fest: c.subHighlight }">{{ c.subLabel }}</span>

@@ -7,6 +7,7 @@ import { dailyQuote } from './lib/quotes'
 import { loadAccountState } from './lib/account'
 import { api, type ReminderFiredPayload } from './api'
 import type { UnlistenFn } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import CalendarView from './views/CalendarView.vue'
 import DayPanel from './views/DayPanel.vue'
 import LevelBadge from './components/LevelBadge.vue'
@@ -15,6 +16,43 @@ import SettingsPanel from './components/SettingsPanel.vue'
 
 const store = useEntriesStore()
 const profileStore = useProfileStore()
+
+const isWindows =
+  typeof document !== 'undefined' && document.body.classList.contains('is-windows')
+const isMaximized = ref(false)
+const hoveredWinBtn = ref<'min' | 'max' | 'close' | null>(null)
+let unlistenResize: UnlistenFn | undefined
+
+function getWin() {
+  return getCurrentWindow()
+}
+async function syncMaximized() {
+  try {
+    isMaximized.value = await getWin().isMaximized()
+  } catch {
+    /* 忽略 */
+  }
+}
+function minimizeWindow() {
+  hoveredWinBtn.value = null
+  void getWin().minimize()
+}
+function toggleMaximizeWindow() {
+  void getWin()
+    .toggleMaximize()
+    .then(() => syncMaximized())
+    .catch(() => {})
+}
+function closeWindow() {
+  void getWin().close()
+}
+function clearWinBtnHover() {
+  hoveredWinBtn.value = null
+}
+type WinResizeCorner = 'NorthWest' | 'NorthEast' | 'SouthWest' | 'SouthEast'
+function startWinResize(direction: WinResizeCorner) {
+  void getWin().startResizeDragging(direction)
+}
 
 const showTitles = ref(false)
 const showSettings = ref(false)
@@ -195,6 +233,18 @@ onMounted(() => {
       unlistenReminder = fn
     })
   window.addEventListener('resize', onWindowResize)
+  if (isWindows) {
+    void syncMaximized()
+    window.addEventListener('blur', clearWinBtnHover)
+    window.addEventListener('focus', clearWinBtnHover)
+    void getWin()
+      .onResized(() => {
+        void syncMaximized()
+      })
+      .then((fn) => {
+        unlistenResize = fn
+      })
+  }
   quoteTimer = window.setInterval(() => {
     const next = dailyQuote(todayStr())
     if (next !== quote.value) quote.value = next
@@ -214,11 +264,67 @@ onUnmounted(() => {
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', onResizeEnd)
   unlistenReminder?.()
+  unlistenResize?.()
+  window.removeEventListener('blur', clearWinBtnHover)
+  window.removeEventListener('focus', clearWinBtnHover)
 })
 </script>
 
 <template>
   <div class="app-shell">
+    <div v-if="isWindows" class="win-titlebar">
+      <div class="win-title" data-tauri-drag-region>今日事 TodayWell</div>
+      <div class="win-controls" @mouseleave="clearWinBtnHover">
+        <button
+          type="button"
+          class="win-btn"
+          :class="{ hovered: hoveredWinBtn === 'min' }"
+          title="最小化"
+          @mouseenter="hoveredWinBtn = 'min'"
+          @mouseleave="clearWinBtnHover"
+          @click="minimizeWindow"
+        >
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+            <path d="M1 5h8" stroke="currentColor" stroke-width="1" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="win-btn"
+          :class="{ hovered: hoveredWinBtn === 'max' }"
+          :title="isMaximized ? '还原' : '最大化'"
+          @mouseenter="hoveredWinBtn = 'max'"
+          @mouseleave="clearWinBtnHover"
+          @click="toggleMaximizeWindow"
+        >
+          <svg v-if="!isMaximized" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+            <rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1" />
+          </svg>
+          <svg v-else viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+            <path d="M3 1h6v6M1 3h6v6H1z" fill="none" stroke="currentColor" stroke-width="1" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="win-btn win-close"
+          :class="{ hovered: hoveredWinBtn === 'close' }"
+          title="关闭"
+          @mouseenter="hoveredWinBtn = 'close'"
+          @mouseleave="clearWinBtnHover"
+          @click="closeWindow"
+        >
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+            <path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1" />
+          </svg>
+        </button>
+      </div>
+    </div>
+    <template v-if="isWindows">
+      <div class="win-corner nw" @pointerdown.prevent="startWinResize('NorthWest')"></div>
+      <div class="win-corner ne" @pointerdown.prevent="startWinResize('NorthEast')"></div>
+      <div class="win-corner sw" @pointerdown.prevent="startWinResize('SouthWest')"></div>
+      <div class="win-corner se" @pointerdown.prevent="startWinResize('SouthEast')"></div>
+    </template>
     <header class="topbar">
       <div class="topbar-left">
         <LevelBadge @open="showTitles = true" />
@@ -342,6 +448,73 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.win-titlebar {
+  flex: none;
+  height: 32px;
+  display: flex;
+  align-items: stretch;
+  background: var(--bg);
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.win-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  font-size: 12px;
+  letter-spacing: 0.2px;
+}
+.win-controls {
+  display: flex;
+  align-items: stretch;
+}
+.win-btn {
+  width: 44px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background 0.12s;
+}
+.win-btn.hovered {
+  background: rgba(120, 100, 60, 0.1);
+}
+.win-btn.win-close.hovered {
+  background: #e81123;
+  color: #fff;
+}
+.win-corner {
+  position: fixed;
+  width: 8px;
+  height: 8px;
+  z-index: 90;
+}
+.win-corner.nw {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.win-corner.ne {
+  right: 0;
+  top: 0;
+  cursor: nesw-resize;
+}
+.win-corner.sw {
+  left: 0;
+  bottom: 0;
+  cursor: nesw-resize;
+}
+.win-corner.se {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
 .main-grid {
   flex: 1;
   min-height: 0;

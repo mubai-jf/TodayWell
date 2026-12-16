@@ -20,6 +20,7 @@ pub mod widget;
 pub use commands::AppState;
 
 
+#[cfg(target_os = "macos")]
 fn build_app_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{AboutMetadata, Menu, PredefinedMenuItem, Submenu};
     let about = AboutMetadata {
@@ -68,6 +69,98 @@ fn build_app_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tau
     Menu::with_items(app, &[&app_menu, &edit_menu, &window_menu])
 }
 
+#[cfg(windows)]
+mod rounded_corners {
+    use std::ffi::c_void;
+    use tauri::WebviewWindow;
+
+    type Hwnd = *mut c_void;
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWCP_ROUND: i32 = 2;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn CreateRoundRectRgn(
+            x1: i32,
+            y1: i32,
+            x2: i32,
+            y2: i32,
+            w: i32,
+            h: i32,
+        ) -> *mut c_void;
+        fn SetWindowRgn(hwnd: Hwnd, hrgn: *mut c_void, redraw: i32) -> i32;
+        fn DeleteObject(obj: *mut c_void) -> i32;
+        fn GetWindowRect(hwnd: Hwnd, rect: *mut Rect) -> i32;
+    }
+
+    #[repr(C)]
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
+
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: Hwnd,
+            attr: u32,
+            value: *const c_void,
+            size: u32,
+        ) -> i32;
+    }
+
+    pub fn apply(win: &WebviewWindow) {
+        let Ok(hwnd) = win.hwnd() else { return };
+        let h = hwnd.0;
+        let maximized = win.is_maximized().unwrap_or(false);
+        let pref = DWMWCP_ROUND;
+        let dwm_ok = unsafe {
+            DwmSetWindowAttribute(
+                h,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &pref as *const i32 as *const c_void,
+                4,
+            )
+        } == 0;
+        if dwm_ok || maximized {
+            // Win11 原生圆角；最大化时清掉可能残留的裁剪区域
+            unsafe {
+                SetWindowRgn(h, std::ptr::null_mut(), 1);
+            }
+            return;
+        }
+        let mut rect = Rect {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
+        if unsafe { GetWindowRect(h, &mut rect) } == 0 {
+            return;
+        }
+        let width = rect.right - rect.left;
+        let height = rect.bottom - rect.top;
+        if width <= 0 || height <= 0 {
+            return;
+        }
+        let scale = win.scale_factor().unwrap_or(1.0);
+        let radius = ((12.0 * scale).round() as i32).max(1);
+        let rgn = unsafe {
+            CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2)
+        };
+        if rgn.is_null() {
+            return;
+        }
+        if unsafe { SetWindowRgn(h, rgn, 1) } == 0 {
+            unsafe {
+                DeleteObject(rgn);
+            }
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
@@ -96,6 +189,12 @@ pub fn run() {
                 quitting: std::sync::atomic::AtomicBool::new(false),
             });
             if let Some(w) = app.get_webview_window("main") {
+                #[cfg(windows)]
+                {
+                    let _ = w.set_shadow(false);
+                    let _ = w.set_decorations(false);
+                    rounded_corners::apply(&w);
+                }
                 let handle = app.handle().clone();
                 let win = w.clone();
                 w.on_window_event(move |event| {
@@ -110,11 +209,16 @@ pub fn run() {
                             tray::set_accessory_policy(&handle);
                         }
                     }
+                    #[cfg(windows)]
+                    if let WindowEvent::Resized(_) = event {
+                        rounded_corners::apply(&win);
+                    }
                 });
             }
             autostart::refresh_if_enabled(app.handle());
             tray::set_accessory_policy(app.handle());
             tray::setup_tray(app.handle())?;
+            #[cfg(target_os = "macos")]
             if let Ok(menu) = build_app_menu(app.handle()) {
                 let _ = app.handle().set_menu(menu);
             }
@@ -166,8 +270,11 @@ pub fn run() {
         .expect("error while building tauri application");
 
     app.run(|app_handle, event| {
+        #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Reopen { .. } = event {
             tray::show_main(app_handle);
         }
+        #[cfg(not(target_os = "macos"))]
+        let _ = (app_handle, event);
     });
 }

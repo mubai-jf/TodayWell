@@ -9,6 +9,14 @@ import './styles/theme.css'
 if (navigator.userAgent.includes('Mac')) {
   document.body.classList.add('is-mac')
 }
+if (navigator.userAgent.includes('Windows')) {
+  document.body.classList.add('is-windows')
+  document.addEventListener('contextmenu', (e) => {
+    const target = e.target as HTMLElement | null
+    if (target?.closest('input, textarea, [contenteditable="true"]')) return
+    e.preventDefault()
+  })
+}
 
 const savedFont = localStorage.getItem('tw-font-size')
 document.body.dataset.font =

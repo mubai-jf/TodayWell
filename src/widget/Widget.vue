@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { LogicalSize } from '@tauri-apps/api/dpi'
 import { api } from '../api'
 import type { Entry } from '../types'
 import { nowTimeStr, todayStr } from '../lib/date'
@@ -102,8 +103,95 @@ const isEmpty = computed(
     notes.value.length === 0,
 )
 
+const WIDGET_MIN_W = 220
+const WIDGET_MIN_H = 200
+const WIDGET_MAX_H = 640
+const WIDGET_COLLAPSED_H = 48
+const COLLAPSED_KEY = 'tw-widget-collapsed'
+const EXPANDED_H_KEY = 'tw-widget-expanded-h'
+
+const widgetCollapsed = ref(false)
+const hoverExpanded = ref(false)
+const isCompact = computed(() => widgetCollapsed.value && !hoverExpanded.value)
+try {
+  widgetCollapsed.value =
+    typeof localStorage !== 'undefined' && localStorage.getItem(COLLAPSED_KEY) === '1'
+} catch {
+  widgetCollapsed.value = false
+}
+
+function savedExpandedHeight(): number {
+  try {
+    const raw = Number(localStorage.getItem(EXPANDED_H_KEY))
+    if (Number.isFinite(raw) && raw >= WIDGET_MIN_H) return Math.min(raw, WIDGET_MAX_H)
+  } catch {
+    /* 忽略读取失败 */
+  }
+  return 380
+}
+
+function rememberExpandedHeight() {
+  try {
+    localStorage.setItem(EXPANDED_H_KEY, String(Math.max(window.innerHeight, WIDGET_MIN_H)))
+  } catch {
+    /* 忽略存储失败 */
+  }
+}
+
+async function applyWidgetLayout(compact: boolean, heightOverride?: number) {
+  const win = getCurrentWindow()
+  const width = Math.max(window.innerWidth, WIDGET_MIN_W)
+  const height = compact
+    ? WIDGET_COLLAPSED_H
+    : (heightOverride ?? savedExpandedHeight())
+  try {
+    await win.setMinSize(
+      new LogicalSize(WIDGET_MIN_W, compact ? WIDGET_COLLAPSED_H : WIDGET_MIN_H),
+    )
+    await win.setSize(new LogicalSize(width, height))
+  } catch {
+    /* 忽略尺寸调整失败 */
+  }
+}
+
+function persistCollapsed(collapsed: boolean) {
+  try {
+    localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0')
+  } catch {
+    /* 忽略存储失败 */
+  }
+}
+
+function toggleWidgetCollapsed() {
+  if (widgetCollapsed.value) {
+    widgetCollapsed.value = false
+    hoverExpanded.value = false
+    persistCollapsed(false)
+    void applyWidgetLayout(false)
+  } else {
+    rememberExpandedHeight()
+    widgetCollapsed.value = true
+    hoverExpanded.value = false
+    persistCollapsed(true)
+    void applyWidgetLayout(true)
+  }
+}
+
+function onWidgetHoverEnter() {
+  if (!widgetCollapsed.value || hoverExpanded.value) return
+  hoverExpanded.value = true
+  void applyWidgetLayout(false)
+}
+
+function onWidgetHoverLeave() {
+  if (!hoverExpanded.value) return
+  hoverExpanded.value = false
+  void applyWidgetLayout(true)
+}
+
 onMounted(async () => {
   document.addEventListener('contextmenu', onDocContextMenu)
+  if (widgetCollapsed.value) void applyWidgetLayout(true)
   await load()
   unlisten = await api.entries.onChanged(() => {
     void load()
@@ -286,12 +374,31 @@ function startResize(e: PointerEvent) {
 </script>
 
 <template>
-  <div class="widget" data-tauri-drag-region @wheel="onWheel">
+  <div
+    class="widget"
+    :class="{ collapsed: isCompact }"
+    data-tauri-drag-region
+    @wheel="onWheel"
+    @mouseenter="onWidgetHoverEnter"
+    @mouseleave="onWidgetHoverLeave"
+  >
     <div class="wh" title="点击打开今日事，按住可拖动" @pointerdown="onHeaderDown">
-      <b>今日事</b>
+      <div class="wh-left">
+        <button
+          type="button"
+          class="fold-btn"
+          :title="widgetCollapsed ? '展开' : '折叠'"
+          @pointerdown.stop
+          @click.stop="toggleWidgetCollapsed"
+        >
+          <span class="fold-arrow" :class="{ c: widgetCollapsed }">▾</span>
+        </button>
+        <b>今日事</b>
+      </div>
       <span>{{ dateLabel }}</span>
     </div>
     <div
+      v-show="!isCompact"
       ref="listEl"
       class="list"
       :class="{ scrolling: scrollingList }"
@@ -429,8 +536,13 @@ function startResize(e: PointerEvent) {
 
       <p v-if="isEmpty" class="empty">今天还没有记录，轻松一下吧～</p>
     </div>
-    <div class="wfoot">今天也要好好爱自己</div>
-    <div class="resize-handle" title="拖动调整大小" @pointerdown="startResize"></div>
+    <div v-show="!isCompact" class="wfoot">今天也要好好爱自己</div>
+    <div
+      v-if="!isCompact"
+      class="resize-handle"
+      title="拖动调整大小"
+      @pointerdown="startResize"
+    ></div>
     <Teleport to="body">
       <template v-if="ctxMenu">
         <div class="ctx-mask" @pointerdown="closeCtxMenu"></div>
@@ -484,6 +596,12 @@ function startResize(e: PointerEvent) {
     transparent 72%
   );
 }
+.widget.collapsed {
+  padding-bottom: 12px;
+}
+.widget.collapsed .wh {
+  margin-bottom: 0;
+}
 .wh {
   display: flex;
   justify-content: space-between;
@@ -492,6 +610,36 @@ function startResize(e: PointerEvent) {
   flex: none;
   cursor: pointer;
   user-select: none;
+}
+.wh-left {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.fold-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.fold-btn:hover {
+  color: var(--ink);
+}
+.wh .fold-arrow {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1;
+  color: inherit;
+  transition: transform 0.15s;
+}
+.wh .fold-arrow.c {
+  transform: rotate(-90deg);
 }
 .wh b {
   font-size: 14px;

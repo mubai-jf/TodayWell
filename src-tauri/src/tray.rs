@@ -173,21 +173,110 @@ mod native_menu {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
+mod system_menu {
+    use super::tray_stats;
+    use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+    use tauri::AppHandle;
+
+    pub fn build(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+        let (done, total, notes, widget_visible, autostart) = tray_stats(app);
+        let todo = MenuItem::with_id(
+            app,
+            "tray:open_todo",
+            format!("待办  {done}/{total}"),
+            true,
+            None::<&str>,
+        )?;
+        let note = MenuItem::with_id(
+            app,
+            "tray:open_note",
+            format!("备注  {notes}"),
+            true,
+            None::<&str>,
+        )?;
+        let sep1 = PredefinedMenuItem::separator(app)?;
+        let quick = MenuItem::with_id(app, "tray:quick_add", "快速新建", true, None::<&str>)?;
+        let toggle_main =
+            MenuItem::with_id(app, "tray:toggle_main", "显示/隐藏主窗口", true, None::<&str>)?;
+        let widget = CheckMenuItem::with_id(
+            app,
+            "tray:toggle_widget",
+            "显示桌面挂件",
+            true,
+            widget_visible,
+            None::<&str>,
+        )?;
+        let autostart_item = CheckMenuItem::with_id(
+            app,
+            "tray:toggle_autostart",
+            "开机自启",
+            true,
+            autostart,
+            None::<&str>,
+        )?;
+        let sep2 = PredefinedMenuItem::separator(app)?;
+        let quit = MenuItem::with_id(app, "tray:quit", "退出", true, None::<&str>)?;
+        Menu::with_items(
+            app,
+            &[
+                &todo,
+                &note,
+                &sep1,
+                &quick,
+                &toggle_main,
+                &widget,
+                &autostart_item,
+                &sep2,
+                &quit,
+            ],
+        )
+    }
+}
+
 pub fn refresh_tray(app: &AppHandle) {
     #[cfg(target_os = "macos")]
     native_menu::apply(app, native_menu::build(app));
     #[cfg(not(target_os = "macos"))]
-    let _ = app;
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id("main-tray"), system_menu::build(app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
 }
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let icon = tauri::image::Image::from_bytes(include_bytes!("../resources/trayTemplate.png"))
-        .expect("tray icon bytes");
-    TrayIconBuilder::with_id("main-tray")
-        .icon_templated(icon)
-        .show_menu_on_left_click(false)
-        .show_menu_on_right_click(false)
-        .build(app)?;
+    #[cfg(target_os = "macos")]
+    {
+        let icon = tauri::image::Image::from_bytes(include_bytes!("../resources/trayTemplate.png"))
+            .expect("tray icon bytes");
+        TrayIconBuilder::with_id("main-tray")
+            .icon_templated(icon)
+            .show_menu_on_left_click(false)
+            .show_menu_on_right_click(false)
+            .build(app)?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))
+            .expect("tray icon bytes");
+        let menu = system_menu::build(app)?;
+        TrayIconBuilder::with_id("main-tray")
+            .icon(icon)
+            .tooltip("今日事 TodayWell")
+            .menu(&menu)
+            .show_menu_on_left_click(false)
+            .show_menu_on_right_click(true)
+            .on_tray_icon_event(|tray, event| {
+                if let tauri::tray::TrayIconEvent::Click {
+                    button: tauri::tray::MouseButton::Left,
+                    button_state: tauri::tray::MouseButtonState::Up,
+                    ..
+                } = event
+                {
+                    show_main(tray.app_handle());
+                }
+            })
+            .build(app)?;
+    }
     refresh_tray(app);
     Ok(())
 }

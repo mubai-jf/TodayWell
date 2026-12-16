@@ -2,6 +2,87 @@ use crate::commands::AppState;
 use crate::settings;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
+#[cfg(windows)]
+mod desktop_owner {
+    use std::ffi::c_void;
+    use tauri::WebviewWindow;
+
+    type Hwnd = *mut c_void;
+    const GWLP_HWNDPARENT: i32 = -8;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn FindWindowW(class_name: *const u16, window_name: *const u16) -> Hwnd;
+        fn FindWindowExW(
+            parent: Hwnd,
+            child_after: Hwnd,
+            class_name: *const u16,
+            window_name: *const u16,
+        ) -> Hwnd;
+        fn GetDesktopWindow() -> Hwnd;
+        fn SetWindowLongPtrW(hwnd: Hwnd, index: i32, new_value: isize) -> isize;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    fn find_shell_def_view() -> Hwnd {
+        let progman_cls = wide("Progman");
+        let def_view_cls = wide("SHELLDLL_DefView");
+        let worker_cls = wide("WorkerW");
+        unsafe {
+            let progman = FindWindowW(progman_cls.as_ptr(), std::ptr::null());
+            if !progman.is_null() {
+                let view = FindWindowExW(
+                    progman,
+                    std::ptr::null_mut(),
+                    def_view_cls.as_ptr(),
+                    std::ptr::null(),
+                );
+                if !view.is_null() {
+                    return view;
+                }
+            }
+            let desktop = GetDesktopWindow();
+            let mut worker = std::ptr::null_mut();
+            loop {
+                worker = FindWindowExW(
+                    desktop,
+                    worker,
+                    worker_cls.as_ptr(),
+                    std::ptr::null(),
+                );
+                if worker.is_null() {
+                    break;
+                }
+                let view = FindWindowExW(
+                    worker,
+                    std::ptr::null_mut(),
+                    def_view_cls.as_ptr(),
+                    std::ptr::null(),
+                );
+                if !view.is_null() {
+                    return view;
+                }
+            }
+            std::ptr::null_mut()
+        }
+    }
+
+    // 把窗口所有者设为桌面窗口，使「显示桌面」不会把它最小化
+    pub fn escape_show_desktop(win: &WebviewWindow) {
+        let Ok(hwnd) = win.hwnd() else { return };
+        let def_view = find_shell_def_view();
+        if def_view.is_null() {
+            return;
+        }
+        unsafe {
+            SetWindowLongPtrW(hwnd.0, GWLP_HWNDPARENT, def_view as isize);
+        }
+    }
+}
+
 const WIDGET_W: f64 = 300.0;
 const WIDGET_H: f64 = 380.0;
 const MIN_W: f64 = 220.0;
@@ -51,13 +132,15 @@ fn default_position(app: &AppHandle) -> (f64, f64) {
     (24.0, 24.0)
 }
 
+
+
 fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
     if let Some(w) = app.get_webview_window("widget") {
         return Ok(w);
     }
     let (x, y) = saved_position(app).unwrap_or_else(|| default_position(app));
     let (w, h) = saved_size(app);
-    let win = WebviewWindowBuilder::new(app, "widget", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "widget", WebviewUrl::App("index.html".into()))
         .title("今日事")
         .inner_size(w, h)
         .min_inner_size(MIN_W, MIN_H)
@@ -69,9 +152,13 @@ fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
         .shadow(false)
         .position(x, y)
         .visible(false)
-        .accept_first_mouse(true)
-        .build()
-        .map_err(|e| e.to_string())?;
+        .accept_first_mouse(true);
+    #[cfg(windows)]
+    let builder = builder.always_on_bottom(true);
+    let win = builder.build().map_err(|e| e.to_string())?;
+
+    #[cfg(windows)]
+    desktop_owner::escape_show_desktop(&win);
 
     #[cfg(target_os = "macos")]
     {
@@ -131,13 +218,29 @@ pub fn set_visible(app: &AppHandle, visible: bool) {
         let _ = settings::set_bool(&conn, "widget_visible", visible);
     }
     if visible {
-        if let Ok(win) = ensure_window(app) {
+        if let Some(win) = app.get_webview_window("widget") {
             let _ = win.show();
+            crate::tray::refresh_tray(app);
+        } else {
+            // 同步命令/菜单事件运行在主线程，直接创建 WebView 窗口会阻塞死锁，放到后台线程创建
+            let app = app.clone();
+            std::thread::spawn(move || {
+                if let Ok(win) = ensure_window(&app) {
+                    if current_visible(&app) {
+                        let _ = win.show();
+                    } else {
+                        let _ = win.hide();
+                    }
+                }
+                crate::tray::refresh_tray(&app);
+            });
         }
-    } else if let Some(win) = app.get_webview_window("widget") {
-        let _ = win.hide();
+    } else {
+        if let Some(win) = app.get_webview_window("widget") {
+            let _ = win.hide();
+        }
+        crate::tray::refresh_tray(app);
     }
-    crate::tray::refresh_tray(app);
 }
 
 pub fn toggle(app: &AppHandle) -> bool {
