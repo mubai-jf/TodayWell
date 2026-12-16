@@ -16,15 +16,31 @@ pub fn show_main(app: &AppHandle) {
         let _ = w.set_focus();
         #[cfg(target_os = "macos")]
         {
-            // 其他应用在前台时，需要显式激活本应用才能把主窗口带到最前
+            // 其他应用在前台时，需要显式激活应用并把 NSWindow 置前
             let win = w.clone();
             let _ = app.run_on_main_thread(move || {
+                if let Ok(ptr) = win.ns_window() {
+                    let ns_win = unsafe { &*(ptr as *const objc2_app_kit::NSWindow) };
+                    unsafe {
+                        ns_win.deminiaturize(None);
+                        ns_win.makeKeyAndOrderFront(None);
+                        ns_win.orderFrontRegardless();
+                    }
+                }
+                let _ = win.show();
+                let _ = win.set_focus();
+                #[allow(deprecated)]
+                unsafe {
+                    let _ = objc2_app_kit::NSRunningApplication::currentApplication()
+                        .activateWithOptions(
+                            objc2_app_kit::NSApplicationActivationOptions::NSApplicationActivateAllWindows
+                                | objc2_app_kit::NSApplicationActivationOptions::NSApplicationActivateIgnoringOtherApps,
+                        );
+                }
                 let mtm = unsafe { objc2_foundation::MainThreadMarker::new_unchecked() };
                 let ns_app = objc2_app_kit::NSApplication::sharedApplication(mtm);
                 #[allow(deprecated)]
                 ns_app.activateIgnoringOtherApps(true);
-                let _ = win.show();
-                let _ = win.set_focus();
             });
         }
     }
