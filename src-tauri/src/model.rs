@@ -1,4 +1,12 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+
+fn deserialize_double_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer).map(Some)
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Entry {
@@ -36,15 +44,15 @@ pub struct EntryInput {
 pub struct EntryPatch {
     #[serde(default)]
     pub date: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub time: Option<Option<String>>,
     #[serde(default)]
     pub title: Option<String>,
     #[serde(default)]
     pub content: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub reminder_at: Option<Option<i64>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_double_option")]
     pub done_at: Option<Option<i64>>,
 }
 
@@ -91,4 +99,33 @@ pub struct ImportResult {
     pub created: u32,
     pub updated: u32,
     pub skipped: u32,
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn patch_tri_state_deserialization() {
+        let p: EntryPatch = serde_json::from_value(json!({
+            "title": "新标题",
+            "time": "09:30"
+        }))
+        .unwrap();
+        assert_eq!(p.title.as_deref(), Some("新标题"));
+        assert_eq!(p.time, Some(Some("09:30".to_string())));
+        assert_eq!(p.reminder_at, None, "缺失字段=不改");
+
+        let cleared: EntryPatch = serde_json::from_value(json!({
+            "content": "改内容",
+            "time": null,
+            "reminder_at": null
+        }))
+        .unwrap();
+        assert_eq!(cleared.content.as_deref(), Some("改内容"));
+        assert_eq!(cleared.time, Some(None), "显式 null=置空");
+        assert_eq!(cleared.reminder_at, Some(None), "显式 null=置空");
+    }
 }

@@ -78,25 +78,30 @@ async function save() {
     }
   }
   error.value = ''
-  if (props.entry) {
-    const saved = await store.update(props.entry.id, {
-      date: date.value,
-      time: time.value,
-      title: t,
-      reminder_at: reminderAt,
-    })
-    emit('saved', { entry: saved, created: false })
-  } else {
-    const saved = await store.create({
-      kind: 'todo',
-      date: date.value,
-      time: time.value,
-      title: t,
-      reminder_at: reminderAt,
-    })
-    emit('saved', { entry: saved, created: true })
+  try {
+    if (props.entry) {
+      const saved = await store.update(props.entry.id, {
+        date: date.value,
+        time: time.value,
+        title: t,
+        reminder_at: reminderAt,
+      })
+      emit('saved', { entry: saved, created: false })
+    } else {
+      const saved = await store.create({
+        kind: 'todo',
+        date: date.value,
+        time: time.value,
+        title: t,
+        reminder_at: reminderAt,
+      })
+      emit('saved', { entry: saved, created: true })
+    }
+    emit('close')
+  } catch (e) {
+    console.error(e)
+    error.value = `保存失败：${e instanceof Error ? e.message : String(e)}`
   }
-  emit('close')
 }
 
 async function remove() {

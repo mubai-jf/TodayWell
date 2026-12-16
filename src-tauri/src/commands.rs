@@ -4,7 +4,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Runtime, State};
 
 pub struct AppState {
     pub db: Mutex<Connection>,
@@ -86,8 +86,8 @@ pub fn entries_create(
 }
 
 #[tauri::command]
-pub fn entries_update(
-    app: AppHandle,
+pub fn entries_update<R: tauri::Runtime>(
+    app: AppHandle<R>,
     state: State<'_, AppState>,
     id: String,
     patch: EntryPatch,
@@ -252,4 +252,62 @@ pub fn widget_open_main(app: AppHandle, entry_id: Option<String>) -> Result<(), 
     };
     let _ = app.emit("app:focus-entry", payload);
     Ok(())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::path::Path;
+    use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+
+    #[test]
+    fn update_command_deserializes_patch_and_updates_db() {
+        let conn = crate::db::open_database(Path::new(":memory:")).unwrap();
+        crate::entries::create(
+            &conn,
+            crate::model::EntryInput {
+                kind: "note".into(),
+                date: "2026-12-16".into(),
+                time: None,
+                title: None,
+                content: Some("旧内容".into()),
+                reminder_at: None,
+            },
+            1,
+            "n1".into(),
+        )
+        .unwrap();
+        let app = mock_builder()
+            .manage(AppState {
+                db: std::sync::Mutex::new(conn),
+            })
+            .invoke_handler(tauri::generate_handler![entries_update])
+            .build(mock_context(noop_assets()))
+            .expect("build app");
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let body = tauri::ipc::InvokeBody::Json(json!({
+            "id": "n1",
+            "patch": { "content": "新内容" }
+        }));
+        let res = get_ipc_response(
+            &webview,
+            tauri::webview::InvokeRequest {
+                cmd: "entries_update".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().unwrap(),
+                body,
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        );
+        println!("RES={:?}", res);
+        assert!(res.is_ok(), "invoke failed: {:?}", res.err());
+        let out = res.unwrap().deserialize::<serde_json::Value>().unwrap();
+        assert_eq!(out["content"], "新内容");
+    }
 }
