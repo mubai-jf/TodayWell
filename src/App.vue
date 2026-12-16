@@ -290,9 +290,14 @@ onUnmounted(() => {
   overflow-y: auto;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
-  padding: 90px 0;
   mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+}
+.year-list::before,
+.year-list::after {
+  content: '';
+  display: block;
+  height: 90px;
 }
 .year-list::-webkit-scrollbar {
   display: none;

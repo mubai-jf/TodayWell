@@ -152,9 +152,14 @@ function clear() {
   overflow-y: auto;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
-  padding: 85px 0;
   mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+}
+.tp-col::before,
+.tp-col::after {
+  content: '';
+  display: block;
+  height: 85px;
 }
 .tp-col::-webkit-scrollbar {
   display: none;
