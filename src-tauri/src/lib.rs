@@ -7,6 +7,7 @@ pub mod db;
 pub mod entries;
 pub mod model;
 pub mod profile;
+pub mod reminders;
 pub mod settings;
 
 pub use commands::AppState;
@@ -36,6 +37,8 @@ pub fn run() {
             app.manage(AppState {
                 db: Mutex::new(conn),
             });
+            let handle = app.handle().clone();
+            std::thread::spawn(move || reminders::start_scanner(handle));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
