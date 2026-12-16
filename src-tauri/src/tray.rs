@@ -1,9 +1,9 @@
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::AppState;
-use crate::{autostart, settings, widget};
+use crate::{autostart, entries, settings, widget};
 
 pub struct AppLifecycle {
     pub quitting: std::sync::atomic::AtomicBool,
@@ -39,7 +39,32 @@ fn widget_visible(app: &AppHandle) -> bool {
     }
 }
 
+fn today_stats(app: &AppHandle) -> (i64, i64, i64) {
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let state = app.state::<AppState>();
+    let guard = state.db.lock();
+    match guard {
+        Ok(conn) => entries::today_stats(&conn, &today).unwrap_or((0, 0, 0)),
+        Err(_) => (0, 0, 0),
+    }
+}
+
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let (done, total, notes) = today_stats(app);
+    let stats_todo = MenuItem::with_id(
+        app,
+        "open_todo",
+        format!("待办  {done}/{total}"),
+        true,
+        None::<&str>,
+    )?;
+    let stats_note = MenuItem::with_id(
+        app,
+        "open_note",
+        format!("备注  {notes}"),
+        true,
+        None::<&str>,
+    )?;
     let quick = MenuItem::with_id(app, "quick_add", "快速新建", true, None::<&str>)?;
     let toggle_main_item =
         MenuItem::with_id(app, "toggle_main", "显示/隐藏主窗口", true, None::<&str>)?;
@@ -62,15 +87,19 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
+    let sep3 = PredefinedMenuItem::separator(app)?;
     Menu::with_items(
         app,
         &[
+            &stats_todo,
+            &stats_note,
+            &sep1,
             &quick,
             &toggle_main_item,
-            &sep1,
+            &sep2,
             &toggle_widget,
             &toggle_autostart,
-            &sep2,
+            &sep3,
             &quit,
         ],
     )
@@ -92,8 +121,9 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .icon(icon)
         .icon_as_template(true)
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
+            "open_todo" | "open_note" => show_main(app),
             "quick_add" => {
                 show_main(app);
                 let today = chrono::Local::now().format("%Y-%m-%d").to_string();
@@ -115,16 +145,6 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 app.exit(0);
             }
             _ => {}
-        })
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                toggle_main(tray.app_handle());
-            }
         })
         .build(app)?;
     Ok(())

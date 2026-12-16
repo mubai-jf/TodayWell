@@ -301,6 +301,23 @@ pub fn all_for_reminder(conn: &Connection) -> Result<Vec<Entry>, String> {
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
 
+/// 返回今日 (已完成待办数, 待办总数, 备注总数)
+pub fn today_stats(conn: &Connection, today: &str) -> Result<(i64, i64, i64), String> {
+    if !is_valid_date(today) {
+        return Err("INVALID_DATE".into());
+    }
+    conn.query_row(
+        "SELECT
+            COALESCE(SUM(CASE WHEN kind = 'todo' AND done_at IS NOT NULL THEN 1 ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN kind = 'todo' THEN 1 ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN kind = 'note' THEN 1 ELSE 0 END), 0)
+         FROM entries WHERE deleted_at IS NULL AND date = ?1",
+        params![today],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )
+    .map_err(|e| e.to_string())
+}
+
 pub fn next_reminder_at(conn: &Connection, now_ms: i64) -> Result<Option<i64>, String> {
     conn.query_row(
         "SELECT MIN(reminder_at) FROM entries
@@ -494,6 +511,20 @@ mod tests {
         set_done(&conn, "a", true, 2).unwrap();
         let list = all_for_reminder(&conn).unwrap();
         assert_eq!(list.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), vec!["b"]);
+    }
+
+    #[test]
+    fn today_stats_counts_todos_and_notes() {
+        let conn = mem();
+        create(&conn, todo_input("2026-12-16", "a"), 1, "a".into()).unwrap();
+        create(&conn, todo_input("2026-12-16", "b"), 1, "b".into()).unwrap();
+        create(&conn, note_input("2026-12-16", "n1"), 1, "n1".into()).unwrap();
+        create(&conn, note_input("2026-12-16", "n2"), 1, "n2".into()).unwrap();
+        create(&conn, todo_input("2026-12-17", "other"), 1, "o".into()).unwrap();
+        remove(&conn, "n2", 2).unwrap();
+        set_done(&conn, "a", true, 3).unwrap();
+        assert_eq!(today_stats(&conn, "2026-12-16").unwrap(), (1, 2, 1));
+        assert_eq!(today_stats(&conn, "2026-12-17").unwrap(), (0, 1, 0));
     }
 
     #[test]

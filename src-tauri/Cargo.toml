@@ -26,6 +26,3 @@ sha2 = "0.10"
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.5"
 objc2-app-kit = "0.2"
-
-[dev-dependencies]
-tauri = { version = "2", features = ["test"] }
