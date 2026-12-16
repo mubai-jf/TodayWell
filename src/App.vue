@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useEntriesStore } from './stores/entries'
 import { useProfileStore } from './stores/profile'
 import { todayStr } from './lib/date'
@@ -21,26 +21,53 @@ const quote = ref(dailyQuote(todayStr()))
 let quoteTimer: number | undefined
 let toastTimer: number | undefined
 
-const years = computed(() => {
-  const base = new Date().getFullYear()
-  const set = new Set<number>()
-  for (let y = base - 5; y <= base + 5; y++) set.add(y)
-  set.add(store.viewYear)
-  return [...set].sort((a, b) => a - b)
-})
+const BASE_YEAR = new Date().getFullYear()
+const YEARS = Array.from({ length: 201 }, (_, i) => BASE_YEAR - 100 + i)
+const YEARS_START = YEARS[0]
+const YEAR_ITEM_H = 36
+
+const yearList = ref<HTMLElement | null>(null)
+const yearHighlight = ref(store.viewYear)
+let yearScrollTimer: number | undefined
+let yearRaf = 0
+
 const months = Array.from({ length: 12 }, (_, i) => i + 1)
 
-function toggleYear() {
+async function toggleYear() {
   showMonth.value = false
   showYear.value = !showYear.value
+  if (!showYear.value) return
+  yearHighlight.value = store.viewYear
+  await nextTick()
+  const el = yearList.value
+  if (el) {
+    const idx = Math.min(YEARS.length - 1, Math.max(0, store.viewYear - YEARS_START))
+    el.scrollTop = idx * YEAR_ITEM_H
+  }
 }
 function toggleMonth() {
   showYear.value = false
   showMonth.value = !showMonth.value
 }
+function onYearScroll() {
+  if (yearRaf) return
+  yearRaf = requestAnimationFrame(() => {
+    yearRaf = 0
+    const el = yearList.value
+    if (!el) return
+    const idx = Math.min(YEARS.length - 1, Math.max(0, Math.round(el.scrollTop / YEAR_ITEM_H)))
+    const y = YEARS[idx]
+    if (y === undefined) return
+    yearHighlight.value = y
+    if (yearScrollTimer !== undefined) window.clearTimeout(yearScrollTimer)
+    yearScrollTimer = window.setTimeout(() => {
+      if (y !== store.viewYear) void store.setMonth(y, store.viewMonth)
+    }, 180)
+  })
+}
 function pickYear(year: number) {
   showYear.value = false
-  void store.setMonth(year, store.viewMonth)
+  if (year !== store.viewYear) void store.setMonth(year, store.viewMonth)
 }
 function pickMonth(month: number) {
   showMonth.value = false
@@ -69,6 +96,8 @@ onMounted(() => {
 onUnmounted(() => {
   if (quoteTimer !== undefined) window.clearInterval(quoteTimer)
   if (toastTimer !== undefined) window.clearTimeout(toastTimer)
+  if (yearScrollTimer !== undefined) window.clearTimeout(yearScrollTimer)
+  if (yearRaf) cancelAnimationFrame(yearRaf)
 })
 </script>
 
@@ -86,16 +115,18 @@ onUnmounted(() => {
             <template v-if="showYear">
               <div class="picker-backdrop" @click="showYear = false"></div>
               <div class="picker-pop year-pop">
-                <button
-                  v-for="y in years"
-                  :key="y"
-                  type="button"
-                  class="picker-item"
-                  :class="{ sel: y === store.viewYear }"
-                  @click="pickYear(y)"
-                >
-                  {{ y }}
-                </button>
+                <div ref="yearList" class="year-list" @scroll.passive="onYearScroll">
+                  <button
+                    v-for="y in YEARS"
+                    :key="y"
+                    type="button"
+                    class="year-item"
+                    :class="{ sel: y === yearHighlight }"
+                    @click="pickYear(y)"
+                  >
+                    {{ y }}
+                  </button>
+                </div>
               </div>
             </template>
           </span>
@@ -201,8 +232,45 @@ onUnmounted(() => {
   gap: 4px;
 }
 .year-pop {
-  width: 198px;
-  grid-template-columns: repeat(3, 1fr);
+  width: 132px;
+  padding: 0;
+  overflow: hidden;
+}
+.year-list {
+  height: 216px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  padding: 90px 0;
+  mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
+}
+.year-list::-webkit-scrollbar {
+  display: none;
+}
+.year-item {
+  display: block;
+  width: calc(100% - 16px);
+  margin: 0 8px;
+  height: 36px;
+  line-height: 36px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  scroll-snap-align: center;
+  cursor: pointer;
+  padding: 0;
+  border-radius: 8px;
+}
+.year-item:hover {
+  background: #f4faf6;
+}
+.year-item.sel {
+  background: var(--mint);
+  color: var(--mint-ink);
+  font-weight: 700;
 }
 .month-pop {
   width: 228px;
