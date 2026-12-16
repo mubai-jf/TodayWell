@@ -28,6 +28,11 @@ describe('overdueSourceLabel', () => {
     expect(overdueSourceLabel('2026-12-15', '2026-12-16')).toBe('周二到期')
   })
 
+  it('shows today label with optional time for same-day overdue', () => {
+    expect(overdueSourceLabel('2026-12-16', '2026-12-16', '09:00')).toBe('今天 09:00 到期')
+    expect(overdueSourceLabel('2026-12-16', '2026-12-16', null)).toBe('今天到期')
+  })
+
   it('shows month-day label across weeks', () => {
     // 2026-12-13 Sunday is previous week
     expect(overdueSourceLabel('2026-12-13', '2026-12-16')).toBe('12月13日到期')

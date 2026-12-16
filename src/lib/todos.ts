@@ -11,7 +11,14 @@ function weekdayName(dateStr: string): string {
   return names[new Date(y, m - 1, d).getDay()]
 }
 
-export function overdueSourceLabel(dueDate: string, today: string): string {
+export function overdueSourceLabel(
+  dueDate: string,
+  today: string,
+  dueTime?: string | null,
+): string {
+  if (dueDate === today) {
+    return dueTime ? `今天 ${dueTime} 到期` : '今天到期'
+  }
   const [ty, tm, td] = today.split('-').map(Number)
   const todayDate = new Date(ty, tm - 1, td)
   const mondayOffset = (todayDate.getDay() + 6) % 7

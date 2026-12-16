@@ -152,7 +152,7 @@ async function toggleDone(e: Entry) {
           </button>
           <button type="button" class="item-body" @click="openEditTodo(e)">
             <span class="t">{{ e.title }}</span>
-            <span class="tag over">{{ overdueSourceLabel(e.date, store.today) }}</span>
+            <span class="tag over">{{ overdueSourceLabel(e.date, store.today, e.time) }}</span>
             <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
               🔔 {{ reminderLabel(e.reminder_at, e.date) }}
             </span>

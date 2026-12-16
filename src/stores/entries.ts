@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { api } from '../api'
 import type { Entry, EntryInput, EntryPatch } from '../types'
-import { parseDateParts, shiftMonth, todayStr } from '../lib/date'
+import { nowTimeStr, parseDateParts, shiftMonth, todayStr } from '../lib/date'
 
 export const useEntriesStore = defineStore('entries', {
   state: () => {
@@ -36,8 +36,16 @@ export const useEntriesStore = defineStore('entries', {
       this.dayEntries = await api.entries.listByDate(this.selectedDate)
       this.overdueTodos =
         this.selectedDate === todayStr()
-          ? await api.entries.listOverdue(this.selectedDate)
+          ? await api.entries.listOverdue(this.selectedDate, nowTimeStr())
           : []
+    },
+    async refreshOverdue() {
+      this.today = todayStr()
+      if (this.selectedDate !== this.today) {
+        this.overdueTodos = []
+        return
+      }
+      this.overdueTodos = await api.entries.listOverdue(this.today, nowTimeStr())
     },
     async reload() {
       this.today = todayStr()

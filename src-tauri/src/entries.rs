@@ -141,18 +141,23 @@ pub fn list_all_active(conn: &Connection) -> Result<Vec<Entry>, String> {
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
 
-pub fn list_overdue(conn: &Connection, today: &str) -> Result<Vec<Entry>, String> {    if !is_valid_date(today) {
+pub fn list_overdue(conn: &Connection, today: &str, now_time: &str) -> Result<Vec<Entry>, String> {
+    if !is_valid_date(today) {
         return Err("INVALID_DATE".into());
+    }
+    if !is_valid_time(now_time) {
+        return Err("INVALID_TIME".into());
     }
     let mut stmt = conn
         .prepare(&format!(
             "SELECT {SELECT_COLS} FROM entries
-             WHERE deleted_at IS NULL AND kind = 'todo' AND done_at IS NULL AND date < ?1
+             WHERE deleted_at IS NULL AND kind = 'todo' AND done_at IS NULL
+               AND (date < ?1 OR (date = ?1 AND time IS NOT NULL AND time <= ?2))
              ORDER BY date, COALESCE(time, ''), created_at"
         ))
         .map_err(|e| e.to_string())?;
     let rows = stmt
-        .query_map(params![today], row_to_entry)
+        .query_map(params![today, now_time], row_to_entry)
         .map_err(|e| e.to_string())?;
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
@@ -471,8 +476,24 @@ mod tests {
         create(&conn, note_input("2026-12-14", "备注"), 1, "n".into()).unwrap();
         create(&conn, todo_input("2026-12-16", "今天"), 1, "today".into()).unwrap();
         set_done(&conn, "a", true, 200).unwrap();
-        let list = list_overdue(&conn, "2026-12-16").unwrap();
+        let list = list_overdue(&conn, "2026-12-16", "08:00").unwrap();
         assert_eq!(list.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), vec!["b"]);
+    }
+
+    #[test]
+    fn list_overdue_includes_today_with_passed_time_only() {
+        let conn = mem();
+        let mut timed = todo_input("2026-12-16", "带时刻");
+        timed.time = Some("09:00".into());
+        create(&conn, timed, 1, "timed".into()).unwrap();
+        let mut later = todo_input("2026-12-16", "晚一点");
+        later.time = Some("15:00".into());
+        create(&conn, later, 1, "later".into()).unwrap();
+        create(&conn, todo_input("2026-12-16", "无时刻"), 1, "notime".into()).unwrap();
+        let list = list_overdue(&conn, "2026-12-16", "12:00").unwrap();
+        assert_eq!(list.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), vec!["timed"]);
+        let list2 = list_overdue(&conn, "2026-12-16", "15:00").unwrap();
+        assert_eq!(list2.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), vec!["timed", "later"]);
     }
 
     #[test]

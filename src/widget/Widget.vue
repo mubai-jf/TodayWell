@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { api } from '../api'
 import type { Entry } from '../types'
-import { todayStr } from '../lib/date'
+import { nowTimeStr, todayStr } from '../lib/date'
 import { overdueSourceLabel } from '../lib/todos'
 
 const today = ref(todayStr())
@@ -16,7 +16,7 @@ async function load() {
   today.value = todayStr()
   const day = await api.entries.listByDate(today.value)
   todayTodos.value = day.filter((e) => e.kind === 'todo' && e.done_at === null)
-  overdue.value = await api.entries.listOverdue(today.value)
+  overdue.value = await api.entries.listOverdue(today.value, nowTimeStr())
 }
 
 onMounted(async () => {
@@ -25,8 +25,8 @@ onMounted(async () => {
     void load()
   })
   timer = window.setInterval(() => {
-    if (todayStr() !== today.value) void load()
-  }, 60_000)
+    void load()
+  }, 30_000)
 })
 
 onUnmounted(() => {
@@ -66,7 +66,7 @@ function open(id?: string) {
         <button type="button" class="chk" aria-label="完成" @click.stop="complete(e)"></button>
         <button type="button" class="body" @click="open(e.id)">
           <span class="t">{{ e.title }}</span>
-          <span class="tag over">{{ overdueSourceLabel(e.date, today) }}</span>
+          <span class="tag over">{{ overdueSourceLabel(e.date, today, e.time) }}</span>
         </button>
       </div>
       <p v-if="todayTodos.length === 0 && overdue.length === 0" class="empty">

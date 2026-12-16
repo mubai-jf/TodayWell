@@ -46,7 +46,8 @@ export const api = {
     listMonth: (year: number, month: number) =>
       invoke<Entry[]>('entries_list_month', { year, month }),
     listByDate: (date: string) => invoke<Entry[]>('entries_list_by_date', { date }),
-    listOverdue: (today: string) => invoke<Entry[]>('entries_list_overdue', { today }),
+    listOverdue: (today: string, nowTime: string) =>
+      invoke<Entry[]>('entries_list_overdue', { today, nowTime }),
     create: (input: EntryInput) => invoke<Entry>('entries_create', { input }),
     update: (id: string, patch: EntryPatch) => invoke<Entry>('entries_update', { id, patch }),
     remove: (id: string) => invoke<null>('entries_remove', { id }),

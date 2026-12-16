@@ -23,3 +23,7 @@ export function parseDateParts(date: string): { year: number; month: number; day
   const [y, m, d] = date.split('-').map(Number)
   return { year: y, month: m, day: d }
 }
+
+export function nowTimeStr(now: Date = new Date()): string {
+  return `${pad2(now.getHours())}:${pad2(now.getMinutes())}`
+}

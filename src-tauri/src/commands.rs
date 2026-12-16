@@ -63,9 +63,11 @@ pub fn entries_list_by_date(
 pub fn entries_list_overdue(
     state: State<'_, AppState>,
     today: String,
+    now_time: Option<String>,
 ) -> Result<Vec<Entry>, String> {
     let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
-    entries::list_overdue(&conn, &today)
+    let now_time = now_time.unwrap_or_else(|| chrono::Local::now().format("%H:%M").to_string());
+    entries::list_overdue(&conn, &today, &now_time)
 }
 
 #[tauri::command]

@@ -102,6 +102,7 @@ function onWindowResize() {
 }
 const quote = ref(dailyQuote(todayStr()))
 let quoteTimer: number | undefined
+let overdueTimer: number | undefined
 let toastTimer: number | undefined
 
 const BASE_YEAR = new Date().getFullYear()
@@ -182,10 +183,14 @@ onMounted(() => {
     if (next !== quote.value) quote.value = next
     if (store.today !== todayStr()) void store.reload()
   }, 60_000)
+  overdueTimer = window.setInterval(() => {
+    void store.refreshOverdue()
+  }, 20_000)
 })
 
 onUnmounted(() => {
   if (quoteTimer !== undefined) window.clearInterval(quoteTimer)
+  if (overdueTimer !== undefined) window.clearInterval(overdueTimer)
   if (toastTimer !== undefined) window.clearTimeout(toastTimer)
   if (yearRaf) cancelAnimationFrame(yearRaf)
   window.removeEventListener('resize', onWindowResize)
