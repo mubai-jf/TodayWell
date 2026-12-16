@@ -28,6 +28,7 @@ export function countByDate(entries: Entry[]): Record<string, number> {
 
 export interface KindCounts {
   todo: number
+  done: number
   note: number
 }
 
@@ -35,9 +36,13 @@ export function countKindsByDate(entries: Entry[]): Record<string, KindCounts> {
   const counts: Record<string, KindCounts> = {}
   for (const e of entries) {
     if (e.deleted_at !== null) continue
-    const cur = counts[e.date] ?? (counts[e.date] = { todo: 0, note: 0 })
-    if (e.kind === 'todo') cur.todo += 1
-    else cur.note += 1
+    const cur = counts[e.date] ?? (counts[e.date] = { todo: 0, done: 0, note: 0 })
+    if (e.kind === 'todo') {
+      cur.todo += 1
+      if (e.done_at !== null) cur.done += 1
+    } else {
+      cur.note += 1
+    }
   }
   return counts
 }

@@ -52,10 +52,10 @@ describe('countByDate', () => {
   it('counts todos and notes separately per date', () => {
     const counts = countKindsByDate([
       entry({ id: 'a', date: '2026-12-16', kind: 'todo' }),
-      entry({ id: 'b', date: '2026-12-16', kind: 'todo' }),
+      entry({ id: 'b', date: '2026-12-16', kind: 'todo', done_at: 10 }),
       entry({ id: 'c', date: '2026-12-16', kind: 'note', content: 'n' }),
       entry({ id: 'd', date: '2026-12-17', deleted_at: 5 }),
     ])
-    expect(counts).toEqual({ '2026-12-16': { todo: 2, note: 1 } })
+    expect(counts).toEqual({ '2026-12-16': { todo: 2, done: 1, note: 1 } })
   })
 })

@@ -54,6 +54,7 @@ function buildWeeks(year: number, month: number) {
           subLabel: '',
           subHighlight: false,
           todos: 0,
+          todoDone: 0,
           notes: 0,
           inMonth: false,
           classes: {
@@ -83,7 +84,7 @@ function buildWeeks(year: number, month: number) {
           subHighlight = lunar.highlight
         }
       }
-      const counts = countsMap[key] ?? { todo: 0, note: 0 }
+      const counts = countsMap[key] ?? { todo: 0, done: 0, note: 0 }
       return {
         key,
         day: Number(key.slice(8)),
@@ -91,6 +92,7 @@ function buildWeeks(year: number, month: number) {
         subLabel,
         subHighlight,
         todos: counts.todo,
+        todoDone: counts.done,
         notes: counts.note,
         inMonth: true,
         classes: {
@@ -250,8 +252,20 @@ function onCellClick(key: string, inMonth: boolean) {
               <span v-if="c.label" class="hname">{{ c.label }}</span>
               <span v-else-if="c.subLabel" class="lunar" :class="{ fest: c.subHighlight }">{{ c.subLabel }}</span>
               <span v-if="c.todos > 0 || c.notes > 0" class="dots">
-                <span v-if="c.todos > 0" class="cnt todo">{{ c.todos }}</span>
-                <span v-if="c.notes > 0" class="cnt note">{{ c.notes }}</span>
+                <template v-if="c.todos > 0">
+                  <span
+                    v-if="c.todoDone === c.todos"
+                    class="cnt todo done"
+                    title="待办全部完成"
+                  >✓</span>
+                  <span
+                    v-else-if="c.todoDone > 0"
+                    class="cnt todo frac"
+                    :title="`待办已完成 ${c.todoDone}/${c.todos}`"
+                  >{{ c.todoDone }}/{{ c.todos }}</span>
+                  <span v-else class="cnt todo" :title="`待办 ${c.todos} 条`">{{ c.todos }}</span>
+                </template>
+                <span v-if="c.notes > 0" class="cnt note" :title="`备注 ${c.notes} 条`">{{ c.notes }}</span>
               </span>
             </button>
           </template>
@@ -442,6 +456,19 @@ function onCellClick(key: string, inMonth: boolean) {
   background: #ecf5d8;
   color: #557426;
   border-color: #c9dfa1;
+}
+.cnt.todo.frac {
+  width: auto;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 99px;
+  font-size: 9px;
+}
+.cnt.todo.done {
+  background: #f3f8ea;
+  color: #86a85c;
+  border-color: #d6e5be;
+  font-size: 11px;
 }
 .cnt.note {
   background: #ffe6cc;
