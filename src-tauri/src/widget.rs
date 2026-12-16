@@ -79,9 +79,10 @@ fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
             let ns_window: &objc2_app_kit::NSWindow =
                 unsafe { &*(ptr as *const objc2_app_kit::NSWindow) };
             unsafe {
-                // 固定在桌面窗口层级（kCGDesktopWindowLevel），不浮在普通应用窗口之上
-                const DESKTOP_WINDOW_LEVEL: isize = -2147483623;
-                ns_window.setLevel(DESKTOP_WINDOW_LEVEL);
+                // 固定在桌面图标层之上、普通窗口层之下（kCGDesktopIconWindowLevel + 1），
+                // 既永远贴在桌面上不被应用窗口覆盖，又能正常接收鼠标与滚轮事件
+                const DESKTOP_WIDGET_LEVEL: isize = -2147483602;
+                ns_window.setLevel(DESKTOP_WIDGET_LEVEL);
                 // 应用隐藏/最小化时挂件不跟着消失，并固定显示在所有桌面空间
                 ns_window.setCanHide(false);
                 ns_window.setHidesOnDeactivate(false);
