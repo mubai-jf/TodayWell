@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import type { Entry } from '../types'
 import { useEntriesStore } from '../stores/entries'
 import { dayMark } from '../lib/holidays'
+import { overdueSourceLabel } from '../lib/todos'
 import TodoForm from '../components/TodoForm.vue'
 import NoteForm from '../components/NoteForm.vue'
 
@@ -80,7 +81,8 @@ function toggleDone(e: Entry) {
             <span v-if="e.done_at !== null">✓</span>
           </button>
           <button type="button" class="item-body" @click="openEditTodo(e)">
-            <span class="t"> {{ e.title }} </span>
+            <span class="t">{{ e.title }}</span>
+            <span class="tag over">{{ overdueSourceLabel(e.date, store.today) }}</span>
           </button>
         </div>
       </section>

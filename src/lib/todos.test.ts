@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest'
+import { isDone, overdueSourceLabel, pendingOverdue } from './todos'
+import type { Entry } from '../types'
+
+function entry(partial: Partial<Entry>): Entry {
+  return {
+    id: 'x',
+    kind: 'todo',
+    date: '2026-12-14',
+    time: null,
+    title: 't',
+    content: '',
+    reminder_at: null,
+    reminder_fired: 0,
+    done_at: null,
+    xp_awarded_at: null,
+    deleted_at: null,
+    created_at: 1,
+    updated_at: 1,
+    ...partial,
+  }
+}
+
+describe('overdueSourceLabel', () => {
+  it('shows weekday label within the same natural week', () => {
+    // 2026-12-14 Monday, 2026-12-16 Wednesday
+    expect(overdueSourceLabel('2026-12-14', '2026-12-16')).toBe('周一到期')
+    expect(overdueSourceLabel('2026-12-15', '2026-12-16')).toBe('周二到期')
+  })
+
+  it('shows month-day label across weeks', () => {
+    // 2026-12-13 Sunday is previous week
+    expect(overdueSourceLabel('2026-12-13', '2026-12-16')).toBe('12月13日到期')
+    expect(overdueSourceLabel('2026-12-09', '2026-12-16')).toBe('12月9日到期')
+  })
+})
+
+describe('pendingOverdue and isDone', () => {
+  it('filters only pending todos before today', () => {
+    const list = pendingOverdue(
+      [
+        entry({ id: 'a', date: '2026-12-14' }),
+        entry({ id: 'b', date: '2026-12-15', done_at: 100 }),
+        entry({ id: 'c', date: '2026-12-16' }),
+        entry({ id: 'd', kind: 'note', date: '2026-12-14', content: 'n' }),
+      ],
+      '2026-12-16',
+    )
+    expect(list.map((e) => e.id)).toEqual(['a'])
+  })
+
+  it('isDone reflects done_at', () => {
+    expect(isDone(entry({}))).toBe(false)
+    expect(isDone(entry({ done_at: 123 }))).toBe(true)
+  })
+})
