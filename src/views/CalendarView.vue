@@ -422,14 +422,21 @@ function onCellClick(key: string, inMonth: boolean) {
   background: var(--mint-deep);
 }
 .cnt {
-  font-size: var(--fs-tiny);
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 1;
   background: #fff;
   color: var(--mint-ink);
-  border-radius: 99px;
-  padding: 1px 5px;
+  border-radius: 50%;
   font-weight: 700;
-  line-height: 1.3;
   border: 1px solid #bfe7d1;
+  flex: none;
 }
 .cnt.todo {
   background: #e3f6ec;
