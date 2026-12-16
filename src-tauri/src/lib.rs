@@ -1,6 +1,7 @@
 use tauri::Manager;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
+pub mod db;
 pub mod model;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
