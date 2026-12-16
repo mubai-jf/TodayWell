@@ -12,7 +12,8 @@
     "build": "tauri build",
     "vite:dev": "vite",
     "vite:build": "vite build",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "postbuild": "bash scripts/collect-mac-dist.sh"
   },
   "repository": {
     "type": "git",
