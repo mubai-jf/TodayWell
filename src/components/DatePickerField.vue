@@ -6,16 +6,27 @@ import { pad2, parseDateParts, shiftMonth, todayStr } from '../lib/date'
 const props = defineProps<{ modelValue: string }>()
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
 
+const root = ref<HTMLElement | null>(null)
 const open = ref(false)
+const openUp = ref(false)
 const today = todayStr()
 const viewYear = ref(parseDateParts(props.modelValue || today).year)
 const viewMonth = ref(parseDateParts(props.modelValue || today).month)
+
+function shouldOpenUp(estimatedHeight: number): boolean {
+  const rect = root.value?.getBoundingClientRect()
+  if (!rect) return false
+  const spaceBelow = window.innerHeight - rect.bottom
+  const spaceAbove = rect.top
+  return spaceBelow < estimatedHeight + 12 && spaceAbove > spaceBelow
+}
 
 function toggle() {
   if (!open.value) {
     const parts = parseDateParts(props.modelValue || today)
     viewYear.value = parts.year
     viewMonth.value = parts.month
+    openUp.value = shouldOpenUp(300)
   }
   open.value = !open.value
 }
@@ -50,14 +61,14 @@ const cells = computed(() => {
 </script>
 
 <template>
-  <div class="dp">
+  <div ref="root" class="dp">
     <button type="button" class="dp-display" @click="toggle">
       <span>{{ modelValue || '请选择日期' }}</span>
       <span class="dp-arrow">▾</span>
     </button>
     <template v-if="open">
       <div class="dp-backdrop" @click="open = false"></div>
-      <div class="dp-pop">
+      <div class="dp-pop" :class="{ up: openUp }">
         <div class="dp-head">
           <button type="button" class="nav" @click="prev">‹</button>
           <span class="dp-title">{{ viewYear }}年{{ viewMonth }}月</span>
@@ -122,6 +133,8 @@ const cells = computed(() => {
   position: absolute;
   left: 0;
   top: calc(100% + 6px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   z-index: 2;
   width: 252px;
   background: #fff;
@@ -129,6 +142,10 @@ const cells = computed(() => {
   border-radius: 14px;
   box-shadow: var(--shadow);
   padding: 10px;
+}
+.dp-pop.up {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 .dp-head {
   display: flex;

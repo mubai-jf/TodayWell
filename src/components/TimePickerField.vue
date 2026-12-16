@@ -12,7 +12,9 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ (e: 'update:modelValue', v: string | null): void }>()
 
+const root = ref<HTMLElement | null>(null)
 const open = ref(false)
+const openUp = ref(false)
 const hourList = ref<HTMLElement | null>(null)
 const minuteList = ref<HTMLElement | null>(null)
 const draftHour = ref('00')
@@ -35,10 +37,22 @@ function initDraft() {
   }
 }
 
+function shouldOpenUp(estimatedHeight: number): boolean {
+  const rect = root.value?.getBoundingClientRect()
+  if (!rect) return false
+  const spaceBelow = window.innerHeight - rect.bottom
+  const spaceAbove = rect.top
+  return spaceBelow < estimatedHeight + 12 && spaceAbove > spaceBelow
+}
+
 async function toggle() {
-  open.value = !open.value
-  if (!open.value) return
-  initDraft()
+  const nextOpen = !open.value
+  if (nextOpen) {
+    openUp.value = shouldOpenUp(270)
+    initDraft()
+  }
+  open.value = nextOpen
+  if (!nextOpen) return
   await nextTick()
   if (hourList.value) {
     const idx = HOURS.indexOf(draftHour.value)
@@ -70,14 +84,14 @@ function clear() {
 </script>
 
 <template>
-  <div class="tp">
+  <div ref="root" class="tp">
     <button type="button" class="tp-display" @click="toggle">
       <span>{{ modelValue || '不设置' }}</span>
       <span class="tp-arrow">▾</span>
     </button>
     <template v-if="open">
       <div class="tp-backdrop" @click="open = false"></div>
-      <div class="tp-pop">
+      <div class="tp-pop" :class="{ up: openUp }">
         <div class="tp-cols">
           <div ref="hourList" class="tp-col">
             <button
@@ -149,6 +163,8 @@ function clear() {
   position: absolute;
   left: 0;
   top: calc(100% + 6px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   z-index: 2;
   background: #fff;
   border: 1px solid var(--line);
@@ -156,6 +172,10 @@ function clear() {
   box-shadow: var(--shadow);
   padding: 8px;
   width: 148px;
+}
+.tp-pop.up {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 .tp-cols {
   display: flex;
