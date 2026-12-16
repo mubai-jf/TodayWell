@@ -112,8 +112,10 @@ h3 {
 }
 .textarea {
   min-height: 100px;
+  min-width: 180px;
+  max-width: 100%;
   line-height: 1.7;
-  resize: vertical;
+  resize: both;
   white-space: pre-wrap;
 }
 .error {
