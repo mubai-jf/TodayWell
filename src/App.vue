@@ -31,6 +31,70 @@ function togglePanel() {
     /* 忽略存储失败 */
   }
 }
+
+const PANEL_MIN = 280
+const PANEL_MAX = 640
+const PANEL_DEFAULT = 380
+
+function clampPanelWidth(w: number): number {
+  const maxByWindow = Math.max(PANEL_MIN, Math.min(PANEL_MAX, window.innerWidth - 440))
+  return Math.min(maxByWindow, Math.max(PANEL_MIN, Math.round(w)))
+}
+
+function readPanelWidth(): number {
+  try {
+    if (typeof localStorage === 'undefined') return PANEL_DEFAULT
+    const raw = Number(localStorage.getItem('tw-panel-width'))
+    if (Number.isFinite(raw) && raw > 0) return clampPanelWidth(raw)
+  } catch {
+    /* 忽略读取失败 */
+  }
+  return clampPanelWidth(PANEL_DEFAULT)
+}
+
+const panelWidth = ref(readPanelWidth())
+const resizing = ref(false)
+let resizeStartX = 0
+let resizeStartW = 0
+
+const gridStyle = computed(() =>
+  panelCollapsed.value
+    ? undefined
+    : { gridTemplateColumns: `minmax(0, 1fr) ${panelWidth.value}px` },
+)
+
+function onResizeMove(e: PointerEvent) {
+  if (!resizing.value) return
+  panelWidth.value = clampPanelWidth(resizeStartW - (e.clientX - resizeStartX))
+}
+function onResizeEnd() {
+  if (!resizing.value) return
+  resizing.value = false
+  document.body.style.cursor = ''
+  document.body.style.userSelect = ''
+  window.removeEventListener('pointermove', onResizeMove)
+  window.removeEventListener('pointerup', onResizeEnd)
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('tw-panel-width', String(panelWidth.value))
+    }
+  } catch {
+    /* 忽略存储失败 */
+  }
+}
+function startResize(e: PointerEvent) {
+  e.preventDefault()
+  resizing.value = true
+  resizeStartX = e.clientX
+  resizeStartW = panelWidth.value
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+  window.addEventListener('pointermove', onResizeMove)
+  window.addEventListener('pointerup', onResizeEnd)
+}
+function onWindowResize() {
+  panelWidth.value = clampPanelWidth(panelWidth.value)
+}
 const quote = ref(dailyQuote(todayStr()))
 let quoteTimer: number | undefined
 let toastTimer: number | undefined
@@ -94,6 +158,7 @@ watch(
 onMounted(() => {
   void store.init()
   void profileStore.init()
+  window.addEventListener('resize', onWindowResize)
   quoteTimer = window.setInterval(() => {
     const next = dailyQuote(todayStr())
     if (next !== quote.value) quote.value = next
@@ -105,6 +170,9 @@ onUnmounted(() => {
   if (quoteTimer !== undefined) window.clearInterval(quoteTimer)
   if (toastTimer !== undefined) window.clearTimeout(toastTimer)
   if (yearRaf) cancelAnimationFrame(yearRaf)
+  window.removeEventListener('resize', onWindowResize)
+  window.removeEventListener('pointermove', onResizeMove)
+  window.removeEventListener('pointerup', onResizeEnd)
 })
 </script>
 
@@ -163,9 +231,17 @@ onUnmounted(() => {
     </header>
 
     <main class="content">
-      <div class="main-grid" :class="{ collapsed: panelCollapsed }">
+      <div class="main-grid" :class="{ collapsed: panelCollapsed }" :style="gridStyle">
         <CalendarView class="cal-col" />
-        <DayPanel v-if="!panelCollapsed" class="panel-col" @collapse="togglePanel" />
+        <div v-if="!panelCollapsed" class="panel-wrap">
+          <div
+            class="panel-resizer"
+            :class="{ dragging: resizing }"
+            title="拖动调整小本本宽度"
+            @pointerdown="startResize"
+          ></div>
+          <DayPanel class="panel-col" @collapse="togglePanel" />
+        </div>
       </div>
       <button
         v-if="panelCollapsed"
@@ -242,6 +318,41 @@ onUnmounted(() => {
 .panel-col {
   min-height: 0;
   height: 100%;
+}
+.panel-wrap {
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  min-width: 0;
+}
+.panel-col {
+  width: 100%;
+}
+.panel-resizer {
+  position: absolute;
+  left: -14px;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  cursor: col-resize;
+  z-index: 15;
+  touch-action: none;
+}
+.panel-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 4px;
+  height: 40px;
+  border-radius: 99px;
+  background: transparent;
+  transition: background 0.15s;
+}
+.panel-resizer:hover::after,
+.panel-resizer.dragging::after {
+  background: var(--mint-deep);
 }
 .picker {
   position: relative;
