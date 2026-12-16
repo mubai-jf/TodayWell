@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useEntriesStore } from '../stores/entries'
 import { countByDate, monthGrid } from '../lib/calendar'
-import { dayMark } from '../lib/holidays'
+import { dayMark, ensureYearData, holidaysVersion } from '../lib/holidays'
+import { lunarLabel } from '../lib/lunar'
 import { pad2, shiftMonth } from '../lib/date'
 import { api } from '../api'
 
@@ -39,6 +40,7 @@ function prevDate(dateStr: string): string {
 }
 
 function buildWeeks(year: number, month: number) {
+  void holidaysVersion.value
   const ym = keyOf(year, month)
   const countsMap = monthCounts[ym] ?? {}
   return monthGrid(year, month).map((week) =>
@@ -49,6 +51,8 @@ function buildWeeks(year: number, month: number) {
           key,
           day: Number(key.slice(8)),
           label: '',
+          subLabel: '',
+          subHighlight: false,
           count: 0,
           inMonth: false,
           classes: {
@@ -69,11 +73,22 @@ function buildWeeks(year: number, month: number) {
       } else if (mark.type === 'workday') {
         label = '班'
       }
+      let subLabel = ''
+      let subHighlight = false
+      if (!label) {
+        const lunar = lunarLabel(key)
+        if (lunar) {
+          subLabel = lunar.text
+          subHighlight = lunar.highlight
+        }
+      }
       const count = countsMap[key] ?? 0
       return {
         key,
         day: Number(key.slice(8)),
         label,
+        subLabel,
+        subHighlight,
         count,
         inMonth: true,
         classes: {
@@ -133,8 +148,10 @@ function onScrollFrame() {
   currentIndex.value = idx
   const vm = monthsList.value[idx]
   if (!vm) return
-  if (store.viewYear !== vm.year || store.viewMonth !== vm.month) {
+  const monthChanged = store.viewYear !== vm.year || store.viewMonth !== vm.month
+  if (monthChanged) {
     void store.setMonth(vm.year, vm.month)
+    void ensureYearData(vm.year)
   }
   ensureAround(vm.year, vm.month)
 }
@@ -164,6 +181,7 @@ watch(
       scrollToIndex(RANGE)
     }
     ensureAround(y, m)
+    void ensureYearData(y)
   },
 )
 
@@ -184,6 +202,7 @@ onMounted(async () => {
     el.scrollTop = RANGE * el.clientHeight
   }
   ensureAround(store.viewYear, store.viewMonth)
+  void ensureYearData(store.viewYear)
   resizeObserver = new ResizeObserver(() => {
     const cur = scroller.value
     if (!cur) return
@@ -227,6 +246,7 @@ function onCellClick(key: string, inMonth: boolean) {
             >
               <span class="dnum">{{ c.day }}</span>
               <span v-if="c.label" class="hname">{{ c.label }}</span>
+              <span v-else-if="c.subLabel" class="lunar" :class="{ fest: c.subHighlight }">{{ c.subLabel }}</span>
               <span v-if="c.count > 0" class="dots">
                 <span v-if="c.count > 1" class="cnt">{{ c.count }}</span>
                 <span v-else class="dot"></span>
@@ -326,7 +346,10 @@ function onCellClick(key: string, inMonth: boolean) {
   outline-offset: 1px;
 }
 .day.weekend {
-  color: #d98c8c;
+  background: #fff3f3;
+  border-color: #ffe0e0;
+  color: #d16a6a;
+  font-weight: 600;
 }
 .day.holiday {
   background: var(--holiday-bg);
@@ -350,6 +373,27 @@ function onCellClick(key: string, inMonth: boolean) {
 }
 .workday .hname {
   color: #c28b2c;
+}
+.lunar {
+  position: absolute;
+  left: 9px;
+  bottom: 6px;
+  font-size: 10px;
+  color: #b6b0a3;
+  font-weight: 400;
+  max-width: calc(100% - 18px);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.lunar.fest {
+  color: #d07f62;
+  font-weight: 600;
+}
+.weekend .lunar {
+  color: #dba6a6;
+}
+.weekend .lunar.fest {
+  color: #c96f5f;
 }
 .dots {
   position: absolute;
@@ -399,7 +443,7 @@ function onCellClick(key: string, inMonth: boolean) {
   border: 1px solid var(--work-line);
 }
 .lg-week {
-  background: #f4b1b1;
+  background: #e88585;
   border-radius: 50%;
 }
 .lg-today {

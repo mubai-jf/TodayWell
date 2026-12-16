@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayMark, isRestDay } from './holidays'
+import { dayMark, isRestDay, parseHolidayCn, registerYearData } from './holidays'
 
 describe('dayMark', () => {
   it('marks 2026 national day as holiday with name', () => {
@@ -29,5 +29,26 @@ describe('dayMark', () => {
     expect(isRestDay('2026-10-10')).toBe(false)
     expect(isRestDay('2026-10-08')).toBe(false)
     expect(isRestDay('2027-01-02')).toBe(true)
+  })
+
+  it('parses and registers remote holiday-cn data for another year', () => {
+    const raw = {
+      year: 2030,
+      days: [
+        { name: '元旦', date: '2030-01-01', isOffDay: true },
+        { name: '元旦', date: '2030-01-02', isOffDay: true },
+        { name: '元旦', date: '2030-01-05', isOffDay: false },
+      ],
+    }
+    const parsed = parseHolidayCn(raw, 2030)
+    expect(parsed).toEqual({
+      year: 2030,
+      holidays: { '2030-01-01': '元旦', '2030-01-02': '元旦' },
+      workdays: ['2030-01-05'],
+    })
+    registerYearData(parsed!)
+    expect(dayMark('2030-01-01')).toEqual({ type: 'holiday', name: '元旦' })
+    expect(dayMark('2030-01-05')).toEqual({ type: 'workday' })
+    expect(parseHolidayCn({ nope: 1 }, 2030)).toBeNull()
   })
 })
