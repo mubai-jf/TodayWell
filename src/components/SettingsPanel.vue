@@ -127,7 +127,24 @@ async function importBackup() {
             :title="opt.label"
             @click="setDoneIcon(opt.value)"
           >
-            {{ opt.preview }}
+            <svg
+              v-if="opt.value === 'crown'"
+              viewBox="0 0 24 24"
+              width="15"
+              height="15"
+              aria-hidden="true"
+              style="vertical-align: -2px"
+            >
+              <path
+                d="M5.5 16.5L3.8 8l4.7 3.2L12 5.7l3.5 5.5 4.7-3.2-1.7 8.5z"
+                fill="#ffe7a8"
+                stroke="#d9a23f"
+                stroke-width="1.5"
+                stroke-linejoin="round"
+              />
+              <path d="M5.5 19h13" stroke="#d9a23f" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+            <template v-else>{{ opt.preview }}</template>
           </button>
         </div>
       </div>
