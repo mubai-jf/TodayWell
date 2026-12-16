@@ -22,6 +22,7 @@ export interface BackupImportResult extends Partial<ImportResult> {
 export interface FocusEntryPayload {
   entryId?: string
   date?: string
+  kind?: 'todo' | 'note'
 }
 
 export interface LevelUpPayload {

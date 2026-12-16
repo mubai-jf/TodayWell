@@ -13,6 +13,7 @@ pub mod model;
 pub mod profile;
 pub mod reminders;
 pub mod settings;
+pub mod shortcuts;
 pub mod tray;
 pub mod widget;
 
@@ -30,6 +31,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             tray::show_main(app);
         }))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             let dir = app
                 .path()
@@ -61,6 +63,9 @@ pub fn run() {
                 });
             }
             tray::setup_tray(app.handle())?;
+            if let Err(e) = shortcuts::register_shortcuts(app.handle()) {
+                eprintln!("register global shortcuts failed: {e}");
+            }
             widget::restore(app.handle());
             let handle = app.handle().clone();
             std::thread::spawn(move || reminders::start_scanner(handle));

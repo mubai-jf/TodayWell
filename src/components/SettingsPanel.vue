@@ -302,6 +302,9 @@ async function importBackup() {
       </div>
       <p class="hint">备份包含条目、等级经验与当前称号；导入不会重复发放经验。</p>
       <p v-if="message" class="message">{{ message }}</p>
+      <p class="shortcuts-hint">
+        快捷键：Alt+Shift+Space 显示/隐藏主界面 · Alt+Shift+T 快速新建待办 · Alt+Shift+N 快速新建备注
+      </p>
       <p class="version">今日事 TodayWell v{{ appVersion }}</p>
       <div class="btnrow">
         <button type="button" class="pill ghost" @click="emit('close')">关闭</button>
@@ -518,6 +521,13 @@ h3 {
   color: #c0baad;
   text-align: center;
   letter-spacing: 0.5px;
+}
+.shortcuts-hint {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: #b3ac9d;
+  text-align: center;
 }
 .switch {
   width: 38px;

@@ -127,7 +127,10 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             "quick_add" => {
                 show_main(app);
                 let today = chrono::Local::now().format("%Y-%m-%d").to_string();
-                let _ = app.emit("app:focus-entry", serde_json::json!({ "date": today }));
+                let _ = app.emit(
+                    "app:focus-entry",
+                    serde_json::json!({ "date": today, "kind": "todo" }),
+                );
             }
             "toggle_main" => toggle_main(app),
             "toggle_widget" => {

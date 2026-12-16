@@ -74,8 +74,13 @@ onMounted(async () => {
   unlistenFocus = await api.app.onFocusEntry((payload) => {
     if (payload.date) void store.selectDate(payload.date)
     if (!payload.entryId) {
-      editingTodo.value = null
-      todoModal.value = true
+      if (payload.kind === 'note') {
+        editingNote.value = null
+        noteModal.value = true
+      } else {
+        editingTodo.value = null
+        todoModal.value = true
+      }
     }
   })
 })
