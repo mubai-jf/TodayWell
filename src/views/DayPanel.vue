@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import type { Entry } from '../types'
 import { api } from '../api'
@@ -118,6 +118,23 @@ function onPanelScroll() {
     scrollingPanel.value = false
   }, 600)
 }
+
+watch(
+  () => store.createRequest,
+  async (req) => {
+    if (!req) return
+    const { date, kind } = req
+    store.clearCreateRequest()
+    await store.selectDate(date)
+    if (kind === 'note') {
+      editingNote.value = null
+      noteModal.value = true
+    } else {
+      editingTodo.value = null
+      todoModal.value = true
+    }
+  },
+)
 
 onMounted(async () => {
   unlistenFocus = await api.app.onFocusEntry(async (payload) => {

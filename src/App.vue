@@ -153,6 +153,22 @@ function pickMonth(month: number) {
 }
 
 watch(
+  () => store.createRequest,
+  (req) => {
+    if (req && panelCollapsed.value) {
+      panelCollapsed.value = false
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('tw-panel-collapsed', '0')
+        }
+      } catch {
+        /* 忽略存储失败 */
+      }
+    }
+  },
+)
+
+watch(
   () => profileStore.levelUpToast,
   (toast) => {
     if (!toast) return
@@ -257,7 +273,7 @@ onUnmounted(() => {
     <main class="content">
       <div class="main-grid" :class="{ collapsed: panelCollapsed }" :style="gridStyle">
         <CalendarView class="cal-col" />
-        <div v-if="!panelCollapsed" class="panel-wrap">
+        <div class="panel-wrap">
           <div
             class="panel-resizer"
             :class="{ dragging: resizing }"
@@ -336,6 +352,9 @@ onUnmounted(() => {
 }
 .main-grid.collapsed {
   grid-template-columns: minmax(0, 1fr);
+}
+.main-grid.collapsed .panel-wrap {
+  display: none;
 }
 .panel-tab {
   position: fixed;

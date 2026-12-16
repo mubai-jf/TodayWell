@@ -14,6 +14,7 @@ export const useEntriesStore = defineStore('entries', {
       monthEntries: [] as Entry[],
       dayEntries: [] as Entry[],
       overdueTodos: [] as Entry[],
+      createRequest: null as { date: string; kind: 'todo' | 'note'; id: number } | null,
     }
   },
   actions: {
@@ -38,6 +39,12 @@ export const useEntriesStore = defineStore('entries', {
         this.selectedDate === todayStr()
           ? await api.entries.listOverdue(this.selectedDate, nowTimeStr())
           : []
+    },
+    requestCreate(date: string, kind: 'todo' | 'note') {
+      this.createRequest = { date, kind, id: Date.now() + Math.random() }
+    },
+    clearCreateRequest() {
+      this.createRequest = null
     },
     async refreshOverdue() {
       this.today = todayStr()
