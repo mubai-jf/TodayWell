@@ -91,7 +91,7 @@ export interface ProfileState {
   current_title_id: string; unlocked_title_ids: string[]; titles: Title[]
   weekly_done_count: number; weekly_limit: number
 }
-export interface BackupFile { schemaVersion: 1; exportedAt: number; entries: Entry[] }
+export interface BackupFile { schemaVersion: 1; exportedAt: number; entries: Entry[]; profile?: { xp: number; selected_title: string | null } }
 export interface ImportResult { created: number; updated: number; skipped: number }
 ```
 
@@ -498,15 +498,15 @@ pub fn notify_due(app: &AppHandle, due: &[Entry])
 - Produces：
 
 ```rust
-pub fn validate_backup(raw: &serde_json::Value) -> Result<BackupFile, String>  // 失败 Err("INVALID_BACKUP")
+pub fn validate_backup(raw: &serde_json::Value) -> Result<BackupFile, String>  // 失败 Err("INVALID_BACKUP")；profile 可缺省
 pub fn export_to_file(conn: &Connection, path: &Path, now_ms: i64) -> Result<(), String>
-// 未删除全量条目 -> { schemaVersion: 1, exportedAt: now_ms, entries }
+// 未删除全量条目 + profile{xp, selected_title} -> { schemaVersion: 1, exportedAt: now_ms, entries, profile }
 pub fn import_from_file(conn: &Connection, path: &Path) -> Result<ImportResult, String>
-// 校验 -> 逐条 upsert_from_backup -> 统计 created/updated/skipped
+// 校验 -> 逐条 upsert_from_backup（走专用入口，不触发任何经验发放）-> profile 存在时恢复 settings.xp 与 selected_title（未解锁则回退最高已解锁）-> 统计 created/updated/skipped
 ```
 
-- 命令 `backup_export`：用 tauri-plugin-dialog 保存对话框（默认文件名 `todaywell-backup-YYYYMMDD.json`），取消返回 `{canceled:true}`；`backup_import`：打开对话框 → 导入成功 `emit("entries:changed")` 并返回 `ImportResult`；前端导入前 `confirm('导入将覆盖同 id 且更新时间更新的条目，继续？')`。
-- 测试：round-trip 导出后清库导入计数正确且数据一致；非法 schemaVersion / 缺字段报 INVALID_BACKUP；旧 updated_at skipped、新 updated_at updated。
+- 命令 `backup_export`：用 tauri-plugin-dialog 保存对话框（默认文件名 `todaywell-backup-YYYYMMDD.json`），取消返回 `{canceled:true}`；`backup_import`：打开对话框 → 导入成功 `emit("entries:changed")` 与 `emit("profile:changed")` 并返回 `ImportResult`；前端导入前 `confirm('导入将覆盖同 id 且更新时间更新的条目，并恢复备份中的等级经验与称号，继续？')`。
+- 测试：round-trip 导出后清库导入计数正确、数据与 profile 一致；旧备份缺 `profile` 仍可导入；非法 schemaVersion / 缺必填字段报 INVALID_BACKUP；旧 updated_at skipped、新 updated_at updated；导入不会改变 xp 之外的任何经验发放记录（条目的 `xp_awarded_at` 保持备份原样，不新增任何经验奖励）。
 
 - [ ] **Step 1: 写失败测试 → 实现 backup.rs → `cargo test backup::` 通过**
 - [ ] **Step 2: 接入 commands 与设置弹层按钮，手动验证导出 → 删条目 → 导入恢复**
