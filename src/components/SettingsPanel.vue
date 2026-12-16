@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { getVersion } from '@tauri-apps/api/app'
 import { api } from '../api'
 import { doneIcon, setDoneIcon, type DoneIcon } from '../lib/prefs'
 import type { AccountState } from '../types'
@@ -13,6 +14,7 @@ const authPhone = ref('')
 const authPassword = ref('')
 const authError = ref('')
 const authBusy = ref(false)
+const appVersion = ref('0.1.0')
 
 function maskPhone(phone: string | null): string {
   if (!phone) return ''
@@ -136,6 +138,11 @@ onMounted(async () => {
     account.value = await api.account.state()
   } catch (e) {
     message.value = String(e)
+  }
+  try {
+    appVersion.value = await getVersion()
+  } catch {
+    /* 获取失败时保留默认版本号 */
   }
 })
 
@@ -296,6 +303,7 @@ async function importBackup() {
       </div>
       <p class="hint">备份包含条目、等级经验与当前称号；导入不会重复发放经验。</p>
       <p v-if="message" class="message">{{ message }}</p>
+      <p class="version">今日事 TodayWell v{{ appVersion }}</p>
       <div class="btnrow">
         <button type="button" class="pill ghost" @click="emit('close')">关闭</button>
       </div>
@@ -504,6 +512,13 @@ h3 {
 }
 .auth-card .hint {
   margin-top: 10px;
+}
+.version {
+  margin: 12px 0 0;
+  font-size: 11px;
+  color: #c0baad;
+  text-align: center;
+  letter-spacing: 0.5px;
 }
 .switch {
   width: 38px;
