@@ -183,8 +183,8 @@ async function toggleDone(e: Entry) {
     </div>
 
     <footer class="panel-actions">
-      <button type="button" class="pill mint" @click="openNewTodo">＋ 待办</button>
-      <button type="button" class="pill pink" @click="openNewNote">＋ 备注</button>
+      <button type="button" class="pill todo" @click="openNewTodo">＋ 待办</button>
+      <button type="button" class="pill note" @click="openNewNote">＋ 备注</button>
     </footer>
 
     <Transition name="pop">
