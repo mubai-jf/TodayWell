@@ -233,9 +233,9 @@ function onCellClick(key: string, inMonth: boolean) {
 const ctxMenu = ref<{ key: string; x: number; y: number } | null>(null)
 
 function openCtxMenu(e: MouseEvent, key: string, inMonth: boolean) {
-  if (!inMonth) return
   e.preventDefault()
   e.stopPropagation()
+  if (!inMonth) return
   const width = 140
   const height = 96
   const x = Math.max(8, Math.min(e.clientX, window.innerWidth - width - 8))
