@@ -121,11 +121,12 @@ function onPanelScroll() {
 
 watch(
   () => store.createRequest,
-  async (req) => {
+  (req) => {
     if (!req) return
     const { date, kind } = req
-    await store.selectDate(date)
     store.clearCreateRequest()
+    // selectDate 会立即同步更新 selectedDate，先弹窗再异步加载数据，避免加载异常阻塞弹窗
+    void store.selectDate(date).catch(() => {})
     if (kind === 'note') {
       editingNote.value = null
       noteModal.value = true
