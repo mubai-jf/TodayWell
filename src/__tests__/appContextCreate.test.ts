@@ -49,21 +49,12 @@ describe('App context create', () => {
     const today = todayStr()
     const cell = wrapper.find(`.day[data-date="${today}"]`)
     expect(cell.exists()).toBe(true)
-    console.log('grid class before:', wrapper.find('.main-grid').classes())
     await cell.trigger('contextmenu', { clientX: 100, clientY: 100 })
     await flushPromises()
     const noteBtn = wrapper.findAll('.ctx-item').find((b) => b.text().includes('新增备注'))
-    console.log('noteBtn exists', !!noteBtn, 'menus', wrapper.findAll('.ctx-menu').length)
     await noteBtn!.trigger('click')
     await flushPromises()
     await flushPromises()
-    console.log(
-      'modal titles:',
-      wrapper.findAll('.modal-card h3').map((h) => h.text()),
-      'mask count',
-      wrapper.findAll('.modal-mask').length,
-    )
-    console.log('grid class after:', wrapper.find('.main-grid').classes())
     expect(wrapper.findAll('.modal-card h3').map((h) => h.text())).toContain('新建备注')
     expect(wrapper.find('.main-grid').classes()).not.toContain('collapsed')
   })
