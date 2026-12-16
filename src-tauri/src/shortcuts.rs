@@ -3,9 +3,9 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::tray;
 
-pub const TOGGLE_SHORTCUT: &str = "Alt+Shift+Space";
-pub const NEW_TODO_SHORTCUT: &str = "Alt+Shift+T";
-pub const NEW_NOTE_SHORTCUT: &str = "Alt+Shift+N";
+pub const TOGGLE_SHORTCUT: &str = "CommandOrControl+Shift+Space";
+pub const NEW_TODO_SHORTCUT: &str = "CommandOrControl+Alt+T";
+pub const NEW_NOTE_SHORTCUT: &str = "CommandOrControl+Alt+N";
 
 fn quick_new(app: &AppHandle, kind: &str) {
     tray::show_main(app);

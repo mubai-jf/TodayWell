@@ -303,7 +303,7 @@ async function importBackup() {
       <p class="hint">备份包含条目、等级经验与当前称号；导入不会重复发放经验。</p>
       <p v-if="message" class="message">{{ message }}</p>
       <p class="shortcuts-hint">
-        快捷键：Alt+Shift+Space 显示/隐藏主界面 · Alt+Shift+T 快速新建待办 · Alt+Shift+N 快速新建备注
+        快捷键：⌘/Ctrl+Shift+Space 显示/隐藏主界面 · ⌘/Ctrl+Alt+T 快速新建待办 · ⌘/Ctrl+Alt+N 快速新建备注（mac 上 ⌘ 即 Command，Alt 即 Option）
       </p>
       <p class="version">今日事 TodayWell v{{ appVersion }}</p>
       <div class="btnrow">
