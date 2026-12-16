@@ -1,5 +1,5 @@
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::AppState;
@@ -153,23 +153,8 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .icon(icon)
         .icon_as_template(true)
         .menu(&menu)
-        .show_menu_on_left_click(false)
+        .show_menu_on_left_click(true)
         .show_menu_on_right_click(true)
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                let app = tray.app_handle().clone();
-                let _ = app.clone().run_on_main_thread(move || {
-                    if let Some(t) = app.tray_by_id("main-tray") {
-                        let _ = t.show_menu();
-                    }
-                });
-            }
-        })
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open_todo" | "open_note" => show_main(app),
             "quick_add" => {
