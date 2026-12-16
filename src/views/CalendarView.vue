@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useEntriesStore } from '../stores/entries'
 import { countByDate, monthGrid } from '../lib/calendar'
 import { dayMark } from '../lib/holidays'
@@ -7,6 +7,35 @@ import { pad2 } from '../lib/date'
 
 const store = useEntriesStore()
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
+
+const root = ref<HTMLElement | null>(null)
+let wheelAccumY = 0
+let lastSwitchAt = 0
+
+function onWheel(e: WheelEvent) {
+  if (Math.abs(e.deltaY) < Math.abs(e.deltaX)) return
+  if (Math.abs(e.deltaY) < 1) return
+  e.preventDefault()
+  const now = performance.now()
+  if (now - lastSwitchAt < 480) {
+    wheelAccumY = 0
+    return
+  }
+  wheelAccumY += e.deltaY
+  if (Math.abs(wheelAccumY) >= 40) {
+    if (wheelAccumY > 0) void store.nextMonth()
+    else void store.prevMonth()
+    wheelAccumY = 0
+    lastSwitchAt = now
+  }
+}
+
+onMounted(() => {
+  root.value?.addEventListener('wheel', onWheel, { passive: false })
+})
+onBeforeUnmount(() => {
+  root.value?.removeEventListener('wheel', onWheel)
+})
 
 const currentYm = computed(() => `${store.viewYear}-${pad2(store.viewMonth)}`)
 const weeks = computed(() => monthGrid(store.viewYear, store.viewMonth))
@@ -58,7 +87,7 @@ function onCellClick(key: string, inMonth: boolean) {
 </script>
 
 <template>
-  <div class="calendar-wrap">
+  <div ref="root" class="calendar-wrap">
     <div class="grid7 wk-row">
       <div v-for="w in WEEKDAYS" :key="w" class="wk">{{ w }}</div>
     </div>
@@ -96,10 +125,6 @@ function onCellClick(key: string, inMonth: boolean) {
 .calendar-wrap {
   display: flex;
   flex-direction: column;
-  max-height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: 2px;
 }
 .grid7 {
   display: grid;
@@ -113,12 +138,12 @@ function onCellClick(key: string, inMonth: boolean) {
   padding: 4px 0;
 }
 .days {
-  grid-template-rows: repeat(6, minmax(76px, 1fr));
+  grid-template-rows: repeat(6, minmax(58px, 1fr));
   flex: 1;
 }
 .day {
   position: relative;
-  min-height: 76px;
+  min-height: 58px;
   border-radius: 12px;
   display: flex;
   align-items: flex-start;
