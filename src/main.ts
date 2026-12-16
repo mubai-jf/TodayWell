@@ -11,7 +11,7 @@ if (navigator.userAgent.includes('Mac')) {
 
 const savedFont = localStorage.getItem('tw-font-size')
 document.body.dataset.font =
-  savedFont === 'small' || savedFont === 'large' ? savedFont : 'medium'
+  savedFont === 'medium' || savedFont === 'large' ? savedFont : 'small'
 
 const label = getCurrentWebviewWindow().label
 if (label === 'widget') {

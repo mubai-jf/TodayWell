@@ -20,7 +20,8 @@
   --shadow: 0 10px 30px rgba(120, 100, 60, 0.08);
 }
 
-:root {
+:root,
+body[data-font='small'] {
   --fs-cal-day: 16px;
   --fs-cal-sub: 12px;
   --fs-cal-wk: 13px;
@@ -31,18 +32,7 @@
   --fs-heading: 16px;
 }
 
-body[data-font='small'] {
-  --fs-cal-day: 14px;
-  --fs-cal-sub: 11px;
-  --fs-cal-wk: 12px;
-  --fs-body: 13px;
-  --fs-small: 12px;
-  --fs-tiny: 11px;
-  --fs-title: 16px;
-  --fs-heading: 15px;
-}
-
-body[data-font='large'] {
+body[data-font='medium'] {
   --fs-cal-day: 18px;
   --fs-cal-sub: 13px;
   --fs-cal-wk: 15px;
@@ -51,6 +41,17 @@ body[data-font='large'] {
   --fs-tiny: 13px;
   --fs-title: 20px;
   --fs-heading: 18px;
+}
+
+body[data-font='large'] {
+  --fs-cal-day: 22px;
+  --fs-cal-sub: 15px;
+  --fs-cal-wk: 17px;
+  --fs-body: 18px;
+  --fs-small: 16px;
+  --fs-tiny: 14px;
+  --fs-title: 24px;
+  --fs-heading: 21px;
 }
 
 * {

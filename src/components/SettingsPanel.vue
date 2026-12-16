@@ -11,9 +11,9 @@ const FONT_OPTIONS: { value: FontSize; label: string }[] = [
   { value: 'large', label: '大' },
 ]
 const fontSize = ref<FontSize>(
-  document.body.dataset.font === 'small' || document.body.dataset.font === 'large'
+  document.body.dataset.font === 'medium' || document.body.dataset.font === 'large'
     ? document.body.dataset.font
-    : 'medium',
+    : 'small',
 )
 
 function setFontSize(size: FontSize) {
