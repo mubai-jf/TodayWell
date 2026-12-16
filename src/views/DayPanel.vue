@@ -11,6 +11,7 @@ import TodoForm from '../components/TodoForm.vue'
 import NoteForm from '../components/NoteForm.vue'
 
 const store = useEntriesStore()
+const emit = defineEmits<{ (e: 'collapse'): void }>()
 const WEEK = ['日', '一', '二', '三', '四', '五', '六']
 
 const todoModal = ref(false)
@@ -105,7 +106,12 @@ async function toggleDone(e: Entry) {
         {{ dateTitle }}
         <span v-if="holidayTag" class="tag" :class="holidayTag.cls">{{ holidayTag.text }}</span>
       </h3>
-      <span class="hint">{{ store.selectedDate === store.today ? '今天' : '已选' }}</span>
+      <span class="head-right">
+        <span class="hint">{{ store.selectedDate === store.today ? '今天' : '已选' }}</span>
+        <button type="button" class="collapse-btn" title="收起备忘录" @click="emit('collapse')">
+          ›
+        </button>
+      </span>
     </header>
 
     <div class="panel-body">
@@ -227,6 +233,28 @@ async function toggleDone(e: Entry) {
 .hint {
   font-size: 12px;
   color: var(--muted);
+}
+.head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.collapse-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: #8d8a80;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.collapse-btn:hover {
+  background: #f4faf6;
 }
 .tag {
   display: inline-block;

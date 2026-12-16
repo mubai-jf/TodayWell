@@ -17,6 +17,20 @@ const showTitles = ref(false)
 const showSettings = ref(false)
 const showYear = ref(false)
 const showMonth = ref(false)
+const panelCollapsed = ref(
+  typeof localStorage !== 'undefined' && localStorage.getItem('tw-panel-collapsed') === '1',
+)
+
+function togglePanel() {
+  panelCollapsed.value = !panelCollapsed.value
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('tw-panel-collapsed', panelCollapsed.value ? '1' : '0')
+    }
+  } catch {
+    /* 忽略存储失败 */
+  }
+}
 const quote = ref(dailyQuote(todayStr()))
 let quoteTimer: number | undefined
 let toastTimer: number | undefined
@@ -149,10 +163,19 @@ onUnmounted(() => {
     </header>
 
     <main class="content">
-      <div class="main-grid">
+      <div class="main-grid" :class="{ collapsed: panelCollapsed }">
         <CalendarView class="cal-col" />
-        <DayPanel class="panel-col" />
+        <DayPanel v-if="!panelCollapsed" class="panel-col" @collapse="togglePanel" />
       </div>
+      <button
+        v-if="panelCollapsed"
+        type="button"
+        class="panel-tab"
+        title="展开备忘录"
+        @click="togglePanel"
+      >
+        <span class="tab-arrow">‹</span><span>备忘录</span>
+      </button>
     </main>
 
     <footer class="footer">{{ quote }}</footer>
@@ -181,6 +204,39 @@ onUnmounted(() => {
   grid-template-rows: minmax(0, 1fr);
   gap: 20px;
   align-items: stretch;
+}
+.main-grid.collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.panel-tab {
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border: 1px solid var(--line);
+  border-right: none;
+  border-radius: 10px 0 0 10px;
+  background: #fff;
+  color: var(--mint-ink);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 2px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  z-index: 20;
+}
+.panel-tab:hover {
+  background: var(--mint);
+}
+.tab-arrow {
+  font-size: 13px;
+  letter-spacing: 0;
+  transform: rotate(90deg);
 }
 .cal-col,
 .panel-col {
