@@ -59,6 +59,16 @@ function openEditNote(e: Entry) {
 const encourage = ref<string | null>(null)
 let encourageTimer: number | undefined
 let unlistenFocus: UnlistenFn | undefined
+const scrollingPanel = ref(false)
+let scrollHideTimer: number | undefined
+
+function onPanelScroll() {
+  scrollingPanel.value = true
+  if (scrollHideTimer !== undefined) window.clearTimeout(scrollHideTimer)
+  scrollHideTimer = window.setTimeout(() => {
+    scrollingPanel.value = false
+  }, 600)
+}
 
 onMounted(async () => {
   unlistenFocus = await api.app.onFocusEntry((payload) => {
@@ -72,6 +82,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (encourageTimer !== undefined) window.clearTimeout(encourageTimer)
+  if (scrollHideTimer !== undefined) window.clearTimeout(scrollHideTimer)
   unlistenFocus?.()
 })
 
@@ -114,7 +125,11 @@ async function toggleDone(e: Entry) {
       </span>
     </header>
 
-    <div class="panel-body">
+    <div
+      class="panel-body"
+      :class="{ scrolling: scrollingPanel }"
+      @scroll.passive="onPanelScroll"
+    >
       <section v-if="store.selectedDate === store.today && store.overdueTodos.length > 0" class="group overdue">
         <div class="group-title">逾期待办</div>
         <div v-for="e in store.overdueTodos" :key="e.id" class="item">
@@ -277,7 +292,27 @@ async function toggleDone(e: Entry) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 2px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  overscroll-behavior: contain;
+}
+.panel-body.scrolling {
+  scrollbar-color: rgba(150, 140, 120, 0.45) transparent;
+}
+.panel-body::-webkit-scrollbar {
+  width: 6px;
+}
+.panel-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.panel-body::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 99px;
+  transition: background 0.2s;
+}
+.panel-body.scrolling::-webkit-scrollbar-thumb {
+  background: rgba(150, 140, 120, 0.45);
 }
 .group {
   margin-top: 8px;
