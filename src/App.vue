@@ -1,18 +1,66 @@
+<script setup lang="ts">
+import { computed, onMounted } from 'vue'
+import { useEntriesStore } from './stores/entries'
+
+const store = useEntriesStore()
+
+const years = computed(() => {
+  const base = new Date().getFullYear()
+  const set = new Set<number>()
+  for (let y = base - 5; y <= base + 5; y++) set.add(y)
+  set.add(store.viewYear)
+  return [...set].sort((a, b) => a - b)
+})
+const months = Array.from({ length: 12 }, (_, i) => i + 1)
+
+function onYearChange(e: Event) {
+  const year = Number((e.target as HTMLSelectElement).value)
+  void store.setMonth(year, store.viewMonth)
+}
+function onMonthChange(e: Event) {
+  const month = Number((e.target as HTMLSelectElement).value)
+  void store.setMonth(store.viewYear, month)
+}
+
+onMounted(() => {
+  void store.init()
+})
+</script>
+
 <template>
-  <main class="hello">
-    <h1>今日事 TodayWell</h1>
-  </main>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left"></div>
+      <div class="month-nav">
+        <button class="navbtn" title="上个月" @click="store.prevMonth()">‹</button>
+        <span class="month-title">
+          <select class="month-select" :value="store.viewYear" @change="onYearChange">
+            <option v-for="y in years" :key="y" :value="y">{{ y }}</option>
+          </select>
+          年
+          <select class="month-select" :value="store.viewMonth" @change="onMonthChange">
+            <option v-for="m in months" :key="m" :value="m">{{ m }}</option>
+          </select>
+          月
+        </span>
+        <button class="navbtn" title="下个月" @click="store.nextMonth()">›</button>
+        <button class="pill mint" @click="store.goToday()">回到今天</button>
+      </div>
+      <button class="gear" title="设置">⚙</button>
+    </header>
+
+    <main class="content">
+      <div class="placeholder">正在加载…</div>
+    </main>
+
+    <footer class="footer"></footer>
+  </div>
 </template>
 
-<style>
-  body {
-    margin: 0;
-    background: #fffbf5;
-    color: #4a4a42;
-    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-  }
+<style scoped>
+.placeholder {
+  color: var(--muted);
+  text-align: center;
+  padding: 80px 0;
+}
 </style>
