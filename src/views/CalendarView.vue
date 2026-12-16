@@ -25,8 +25,27 @@ const counts = computed(() => countByDate(previewEntries.value))
 
 function buildWeeks(year: number, month: number) {
   const countsMap = counts.value
+  const ym = `${year}-${pad2(month)}`
   return monthGrid(year, month).map((week) =>
     week.map((key) => {
+      const inMonth = key.slice(0, 7) === ym
+      if (!inMonth) {
+        return {
+          key,
+          day: Number(key.slice(8)),
+          label: '',
+          count: 0,
+          inMonth: false,
+          classes: {
+            out: true,
+            today: false,
+            selected: false,
+            weekend: false,
+            holiday: false,
+            workday: false,
+          },
+        }
+      }
       const mark = dayMark(key)
       let label = ''
       if (mark.type === 'holiday') {
@@ -41,7 +60,9 @@ function buildWeeks(year: number, month: number) {
         day: Number(key.slice(8)),
         label,
         count,
+        inMonth: true,
         classes: {
+          out: false,
           today: key === store.today,
           selected: key === store.selectedDate,
           weekend: mark.type === 'weekend',
@@ -131,7 +152,8 @@ onBeforeUnmount(() => {
   if (scrollTimer !== undefined) window.clearTimeout(scrollTimer)
 })
 
-function onCellClick(key: string) {
+function onCellClick(key: string, inMonth: boolean) {
+  if (!inMonth) return
   void store.selectDate(key)
 }
 </script>
@@ -152,7 +174,7 @@ function onCellClick(key: string) {
               class="day"
               :class="c.classes"
               :data-date="c.key"
-              @click="onCellClick(c.key)"
+              @click="onCellClick(c.key, c.inMonth)"
             >
               <span class="dnum">{{ c.day }}</span>
               <span v-if="c.label" class="hname">{{ c.label }}</span>
@@ -235,6 +257,13 @@ function onCellClick(key: string) {
 }
 .day:hover {
   border-color: #e7f4ec;
+}
+.day.out,
+.day.out:hover {
+  background: transparent;
+  border-color: transparent;
+  color: #dad5ca;
+  cursor: default;
 }
 .day.today {
   background: var(--mint);
