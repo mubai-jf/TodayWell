@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 交付 Mac + Windows 纯本地桌面版“今日事”：打开即月历，按天记录待办与备注，支持一次性到点提醒、逾期顺延、每日暖心话语、托盘驻留、开机自启、桌面挂件、JSON 导出导入与未签名安装包。
+**Goal:** 交付 Mac + Windows 纯本地桌面版“今日事”：打开即月历，按天记录待办与备注，支持一次性到点提醒、逾期顺延、每日暖心话语、等级经验与称号、托盘驻留、开机自启、桌面挂件、JSON 导出导入与未签名安装包。
 
 **Architecture:** Electron 主进程独占 SQLite（better-sqlite3）与全部系统能力（提醒扫描、托盘、自启、挂件窗口、文件对话框）；Vue3 + FullCalendar 月视图渲染进程只通过 preload 暴露的 `window.todaywell` IPC API 读写数据；主进程变更后广播 `entries:changed` 驱动主窗口与挂件刷新。
 
@@ -18,6 +18,7 @@
 - 条目一律本地生成 UUID；所有业务查询过滤 `deleted_at IS NULL`。
 - 条目字段最小集：`id, kind, date, time, title, content, reminder_at, reminder_fired, done_at, deleted_at, created_at, updated_at`。
 - 提醒常量：`SCAN_INTERVAL_MS = 30_000`；`CATCH_UP_WINDOW_MS = 24 * 60 * 60 * 1000`。
+- 经验常量：`XP_TODO_DONE = 10`、`XP_DAILY_RECORD = 5`、`WEEKLY_TODO_XP_LIMIT = 15`；升级成本 `50 + (level - 1) * 30`；经验只加不扣；每条待办完成经验只发一次，每日记录经验每天只发一次；完成经验按本地时间自然周（周一起始）最多 15 条计经验，超出只完成不加经验。
 - V1 不含：同步/账号/网络请求/手机端/日程时间段/重复规则/签名公证/搜索/标签/多主题。
 - 不新增未列出的原生依赖；不签名不公证。
 - 除注明外命令在项目根 `TodayWell/` 执行，包管理器 npm。仓库已初始化，远程 `origin = git@github.com:mubai-jf/TodayWell.git`，分支 `main`。
@@ -78,6 +79,12 @@ export interface BackupFile { schemaVersion: 1; exportedAt: number; entries: Ent
 export interface ImportResult { created: number; updated: number; skipped: number }
 export const SCAN_INTERVAL_MS = 30_000
 export const CATCH_UP_WINDOW_MS = 24 * 60 * 60 * 1000
+export interface Title { id: string; name: string; minLevel: number }
+export interface ProfileState {
+  xp: number; level: number; nextLevelXp: number
+  currentTitleId: string; unlockedTitleIds: string[]
+  weeklyDoneCount: number; weeklyLimit: number
+}
 ```
 
 ```ts
@@ -89,6 +96,8 @@ export const CH = {
   settingsGet: 'settings:get', settingsSet: 'settings:set',
   autostartGet: 'autostart:get', autostartSet: 'autostart:set',
   backupExport: 'backup:export', backupImport: 'backup:import',
+  profileGet: 'profile:get', profileSetTitle: 'profile:set-title',
+  profileChanged: 'profile:changed', profileLevelUp: 'profile:level-up',
   widgetOpenMain: 'widget:open-main', focusEntry: 'app:focus-entry',
 } as const
 ```
@@ -112,7 +121,7 @@ CREATE TABLE entries (
   id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK(kind IN ('todo','note')),
   date TEXT NOT NULL, time TEXT, title TEXT NOT NULL, content TEXT NOT NULL,
   reminder_at INTEGER, reminder_fired INTEGER NOT NULL DEFAULT 0,
-  done_at INTEGER, deleted_at INTEGER,
+  done_at INTEGER, xp_awarded_at INTEGER, deleted_at INTEGER,
   created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
 );
 CREATE INDEX idx_entries_date ON entries(date);
@@ -142,10 +151,12 @@ listMonth(year: number, month: number): Entry[]          // month 1-12；未删�
 listByDate(date: string): Entry[]                        // 未删除且 date = 参数；ORDER BY kind, time, created_at
 listOverdue(today: string): Entry[]                      // 未删除、kind='todo'、done_at IS NULL、date < today；ORDER BY date
 get(id: string): Entry | null                            // 软删除视为 null
-create(input: EntryInput): Entry                         // 校验见下；写 UUID/created_at/updated_at/deleted_at=null/done_at=null/reminder_fired=0
+create(input: EntryInput): Entry                         // 校验见下；写 UUID/created_at/updated_at/deleted_at=null/done_at=null/reminder_fired=0/xp_awarded_at=null
 update(id: string, patch: EntryPatch): Entry             // 不存在抛 Error('ENTRY_NOT_FOUND')；校验规则同 create；更新 updated_at
 remove(id: string): void                                 // 写 deleted_at + updated_at
 setDone(id: string, done: boolean): Entry                // true 写 done_at=now，false 置 NULL；仅 kind='todo' 允许，否则抛 Error('NOT_A_TODO')
+claimTodoXp(id: string, awardedAt: number): boolean       // 原子发放：UPDATE entries SET xp_awarded_at=? WHERE id=? AND kind='todo' AND xp_awarded_at IS NULL；changes>0 返回 true（不校验周额度，额度由 profile 服务判）
+countTodoXpAwardedBetween(fromMs: number, toMs: number): number  // kind='todo' 且 xp_awarded_at ∈ [fromMs, toMs) 的条数（含已软删除条目）
 allForReminder(): Entry[]                                // 未删除、kind='todo'、done_at IS NULL、reminder_at 非空、reminder_fired=0
 findIncludingDeleted(id: string): Entry | null
 upsertFromBackup(e: Entry): 'created' | 'updated' | 'skipped'  // 不存在则按原样写入；存在且 e.updated_at > 本地 updated_at 则覆盖可编辑字段与 updated_at；否则 skipped
@@ -153,7 +164,7 @@ upsertFromBackup(e: Entry): 'created' | 'updated' | 'skipped'  // 不存在则�
 
 校验规则：`todo` 必须 `title.trim()` 非空；`note` 必须 `content.trim()` 非空；`date` 必须匹配 `/^\d{4}-\d{2}-\d{2}$/` 且合法日期；`time` 为 NULL 或 `/^\d{2}:\d{2}$/`；`note` 的 `time` 强制 NULL。
 
-- [ ] **Step 1: 写失败测试**（todo 缺 title 抛错/note 缺 content 抛错/非法 date 抛错；create 生成 uuid 与时间戳；listMonth 按月份边界过滤且含软删除过滤；listByDate 排序；listOverdue 只取未完成待办且 date < today；setDone true/false 与 note 抛 NOT_A_TODO；update 不存在抛错且 updated_at 递增；remove 后不可见；upsertFromBackup 三分支）
+- [ ] **Step 1: 写失败测试**（todo 缺 title 抛错/note 缺 content 抛错/非法 date 抛错；create 生成 uuid 与时间戳且 xp_awarded_at=null；listMonth 按月份边界过滤且含软删除过滤；listByDate 排序；listOverdue 只取未完成待办且 date < today；setDone true/false 与 note 抛 NOT_A_TODO；claimTodoXp 首次 true 二次 false；countTodoXpAwardedBetween 含左不含右边界；update 不存在抛错且 updated_at 递增；remove 后不可见；upsertFromBackup 三分支）
 - [ ] **Step 2: 运行确认失败** → **Step 3: 参数化 SQL 实现**（禁止拼接 SQL） → **Step 4: 运行确认通过**
 - [ ] **Step 5: Commit** `git add src/main/db && git commit -m "feat: 实现 entries 仓储"`
 
@@ -288,7 +299,79 @@ widget: { openMain(entryId?: string): void }
 
 ---
 
-### Task 12: 提醒扫描器（到点弹系统通知）
+### Task 12: 等级与经验规则（纯函数 + 主进程服务）
+
+**Files:**
+- Create: `src/shared/levels.ts`, `src/shared/levels.test.ts`, `src/main/profile.ts`, `src/main/profile.test.ts`
+- Modify: `src/main/ipc.ts`, `src/main/index.ts`, `src/preload/index.ts`, `src/preload/index.d.ts`, `src/renderer/src/api.ts`
+
+**Interfaces:**
+- Produces `src/shared/levels.ts`:
+
+```ts
+export const XP_TODO_DONE = 10
+export const XP_DAILY_RECORD = 5
+export const WEEKLY_TODO_XP_LIMIT = 15
+export interface Title { id: string; name: string; minLevel: number }
+export const TITLES: Title[]   // 约 10 个可爱称呼，minLevel 分段递增（如 1,2,3,5,7,9,12,15,18,20）
+export function levelStartXp(level: number): number    // Lv.1 = 0；升到 L+1 成本 50 + (L-1)*30；levelStartXp(L) = Σ_{k=1}^{L-1}(50+(k-1)*30)
+export function levelForXp(xp: number): number         // 满足 levelStartXp(L) <= xp 的最大 L（≥1）
+export function nextLevelXp(xp: number): number        // levelStartXp(levelForXp(xp) + 1)
+export function titlesForLevel(level: number): Title[] // TITLES.filter(t => t.minLevel <= level)
+export function weekRange(nowMs: number): { from: number; to: number }  // 本地时间本周一 00:00 ~ 下周一 00:00 的 UTC 毫秒
+```
+
+- Produces `src/main/profile.ts`:
+
+```ts
+export function createProfileService(deps: {
+  settingsRepo: SettingsRepo
+  entriesRepo: Pick<EntriesRepo, 'claimTodoXp' | 'countTodoXpAwardedBetween'>
+  clock?: () => number
+  todayStr?: () => string     // 本地 YYYY-MM-DD，默认用 new Date() 计算
+}): {
+  getState(): ProfileState    // 读 settings.xp(默认0) + selected_title（缺失或未解锁时取最高已解锁标题 id）；weeklyDoneCount = countTodoXpAwardedBetween(weekRange(clock()))
+  selectTitle(titleId: string): ProfileState           // 未解锁或不存在抛 Error('TITLE_LOCKED')；写 settings.selected_title
+  onRecordCreated(): { state: ProfileState; leveledUp: boolean }   // today 已被记录过(last_record_bonus_date===today) 则不加；否则 xp += XP_DAILY_RECORD 并写 last_record_bonus_date
+  onTodoDone(id: string): { state: ProfileState; leveledUp: boolean; quotaExceeded: boolean }
+}
+```
+
+- `onTodoDone` 流程：取 `now = clock()` 与 `weekRange(now)` → 若 `countTodoXpAwardedBetween(from, to) >= WEEKLY_TODO_XP_LIMIT` 直接返回 `quotaExceeded: true`（不写 `xp_awarded_at`、不加经验）→ 否则 `claimTodoXp(id, now)` 为 true 才 `xp += XP_TODO_DONE`；`leveledUp = levelForXp(xpAfter) > levelForXp(xpBefore)`。
+- IPC 接入：`entries:create` 成功后调 `profile.onRecordCreated()`；`entries:set-done` 且 `done === true` 成功后调 `profile.onTodoDone(id)`；XP 变化广播 `CH.profileChanged`（携带最新 ProfileState）；`leveledUp` 时再广播 `CH.profileLevelUp`（携带 `{ level, newTitles: Title[] }`）；新增 handler `profile:get` / `profile:set-title`（成功后广播 `profileChanged`）。
+- preload/`api.ts` 补充 `profile: { get(): Promise<ProfileState>; setTitle(id: string): Promise<ProfileState>; onChanged(cb: (s: ProfileState) => void): () => void; onLevelUp(cb: (p: { level: number; newTitles: Title[] }) => void): () => void }`。
+
+**Tests:**
+- `levels.test.ts`：`levelForXp(0) === 1`；`levelForXp(levelStartXp(2) - 1) === 1` 且 `levelForXp(levelStartXp(2)) === 2`；3 级边界同理；`nextLevelXp` 单调；`titlesForLevel` 随等级增长且至少 1 个；`weekRange`：用本地时间构造周三 `new Date(2026, 11, 16, 10, 0)`，断言 from 为 2026-12-14 00:00 本地、to 为 2026-12-21 00:00 本地，且周日 23:59 仍属当周。
+- `profile.test.ts`（内存 SQLite + 注入 clock/today 假值）：完成待办 +10 且同一条二次调用不再加；取消后再勾不重复加；同一天创建两条记录只 +5 一次，第二天再创建再 +5；本周第 15 条仍 +10，第 16 条返回 `quotaExceeded: true` 且 xp 不变、`xp_awarded_at` 仍为 NULL；把注入时钟推到下周一后额度重置可再拿；跨过阈值时 `leveledUp === true` 且 `profileLevelUp` 含新解锁称号；`selectTitle` 选未解锁抛 `TITLE_LOCKED`、选已解锁成功并持久化。
+
+- [ ] **Step 1: 写 levels.test.ts / profile.test.ts 失败测试，运行确认失败**
+- [ ] **Step 2: 实现 levels.ts / profile.ts，运行测试通过**
+- [ ] **Step 3: 接入 ipc.ts / preload / api.ts，`npm run typecheck` 通过**
+- [ ] **Step 4: Commit** `git add src && git commit -m "feat: 等级经验规则与称号服务"`
+
+---
+
+### Task 13: 等级徽章、称号面板与升级祝贺
+
+**Files:**
+- Create: `src/renderer/src/components/LevelBadge.vue`, `src/renderer/src/components/TitlePanel.vue`, `src/renderer/src/stores/profile.ts`
+- Modify: `src/renderer/src/App.vue`, `src/renderer/src/styles/theme.css`
+
+**Interfaces:**
+- Produces：`useProfileStore()` state `profile: ProfileState | null`、`levelUpToast: { level: number; newTitles: Title[] } | null`；actions `init()`（读 `profile.get()` 并订阅 `onChanged` / `onLevelUp`）、`selectTitle(id)`（调 `api.profile.setTitle(id)`）、`dismissLevelUp()`。
+- `LevelBadge.vue`：顶栏显示 `Lv.{level}` + 当前称号名 + 细进度条（`(xp - levelStartXp(level)) / (nextLevelXp - levelStartXp(level))`）；点击 emit `open-panel`。
+- `TitlePanel.vue`：弹出面板列出全部 TITLES（已解锁可点击切换、未解锁置灰显示所需等级），当前称号有选中标记；顶部显示“本周完成经验 {weeklyDoneCount}/{weeklyLimit}”，满额时提示“本周经验额度已用完，下周继续”；关闭按钮。
+- 升级祝贺：收到 `onLevelUp` 时在屏幕中上方弹出圆角提示卡（“升到 Lv.{level} 啦！” + 新解锁称号名 + 暖心一句），约 3 秒自动消失；样式沿用清新主题。
+
+- [ ] **Step 1: 实现 profile store 与 LevelBadge / TitlePanel，接入 App.vue 顶栏**
+- [ ] **Step 2: 实现升级祝贺弹层，`npm run typecheck` 通过**
+- [ ] **Step 3: 验证** 手动：完成待办看到经验增长与进度条变化、额度计数 x/15；跨阈值弹出祝贺与新称号；打开称号面板切换已解锁称呼并重启保持；超过 15 条后完成不加经验但能正常置灰
+- [ ] **Step 4: Commit** `git add src/renderer && git commit -m "feat: 等级徽章、称号面板与升级祝贺"`
+
+---
+
+### Task 14: 提醒扫描器（到点弹系统通知）
 
 **Files:**
 - Create: `src/main/reminders.ts`, `src/main/reminders.test.ts`
@@ -319,7 +402,7 @@ export function createReminderScanner(deps: {
 
 ---
 
-### Task 13: 托盘驻留、单实例锁、关闭即隐藏
+### Task 15: 托盘驻留、单实例锁、关闭即隐藏
 
 **Files:**
 - Create: `src/main/tray.ts`, `resources/trayTemplate.png`, `resources/trayTemplate@2x.png`（16/32px 单色图标）
@@ -336,7 +419,7 @@ export function createReminderScanner(deps: {
 
 ---
 
-### Task 14: 开机自启开关
+### Task 16: 开机自启开关
 
 **Files:**
 - Create: `src/main/autostart.ts`, `src/main/autostart.test.ts`
@@ -353,7 +436,7 @@ export function createReminderScanner(deps: {
 
 ---
 
-### Task 15: 桌面挂件窗口
+### Task 17: 桌面挂件窗口
 
 **Files:**
 - Create: `src/main/widget.ts`, `src/renderer/widget.html`, `src/renderer/src/widget/main.ts`, `src/renderer/src/widget/Widget.vue`
@@ -371,7 +454,7 @@ export function createReminderScanner(deps: {
 
 ---
 
-### Task 16: 导出 / 导入 JSON
+### Task 18: 导出 / 导入 JSON
 
 **Files:**
 - Create: `src/main/backup.ts`, `src/main/backup.test.ts`
@@ -397,7 +480,7 @@ export function importEntries(repo: EntriesRepo, filePath: string): Promise<Impo
 
 ---
 
-### Task 17: 双平台打包、安装说明与真机验收
+### Task 19: 双平台打包、安装说明与真机验收
 
 **Files:**
 - Create: `electron-builder.yml`, `README.md`
@@ -417,6 +500,6 @@ export function importEntries(repo: EntriesRepo, filePath: string): Promise<Impo
 
 ## Self-Review 记录
 
-- **Spec coverage**：界面/月历→Task 7–8；详情与表单→Task 9；逾期顺延/置灰/取消→Task 10；每日一句与完成反馈→Task 11；到点提醒→Task 12；托盘/单实例→Task 13；自启→Task 14；挂件→Task 15；导出导入→Task 16；打包验收→Task 17；数据模型与 V2 预留→Task 2–4。无缺口。
-- **Placeholder scan**：无 TBD/TODO；提醒默认预填规则（完成日期当天 09:00）、逾期展示范围（仅今天面板与挂件）、汇总阈值（>1 条合并）均已写死。
-- **Type consistency**：`Entry`/`EntryInput`/`EntryPatch`/`CH`/`window.todaywell` 在 Task 2/4/6/12/15/16 中一致；`repo` 方法名（`allForReminder`、`findIncludingDeleted`、`upsertFromBackup`）与使用处一致。
+- **Spec coverage**：界面/月历→Task 7–8；详情与表单→Task 9；逾期顺延/置灰/取消→Task 10；每日一句与完成反馈→Task 11；等级规则与经验服务→Task 12；等级界面/称号切换/额度展示→Task 13；到点提醒→Task 14；托盘/单实例→Task 15；自启→Task 16；挂件→Task 17；导出导入→Task 18；打包验收→Task 19；数据模型与 V2 预留→Task 2–4。无缺口。
+- **Placeholder scan**：无 TBD/TODO；提醒默认预填规则（完成日期当天 09:00）、逾期展示范围（仅今天面板与挂件）、汇总阈值（>1 条合并）、每周完成经验额度 15 次（周一起始自然周）均已写死。
+- **Type consistency**：`Entry`/`EntryInput`/`EntryPatch`/`ProfileState`/`Title`/`CH`/`window.todaywell` 在 Task 2/4/6/12/13/14/17/18 中一致；`repo` 方法名（`allForReminder`、`findIncludingDeleted`、`upsertFromBackup`、`claimTodoXp`、`countTodoXpAwardedBetween`）与使用处一致。
