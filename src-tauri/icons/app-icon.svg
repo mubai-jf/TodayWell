@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
+    <linearGradient id="card" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFFBF3"/>
+    </linearGradient>
     <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#A9E0C1"/>
       <stop offset="1" stop-color="#82CBAA"/>
@@ -12,38 +16,31 @@
       <stop offset="0" stop-color="#A6E0C2"/>
       <stop offset="1" stop-color="#5FB68B"/>
     </linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="22" stdDeviation="28" flood-color="#6B5432" flood-opacity="0.22"/>
-    </filter>
     <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
-      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#2F7A56" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#2F7A56" flood-opacity="0.2"/>
     </filter>
   </defs>
 
-  <!-- calendar card (no background plate) -->
-  <g filter="url(#shadow)">
-    <rect x="140" y="218" width="744" height="700" rx="120" fill="#FFFFFF"/>
-  </g>
-  <rect x="143" y="221" width="738" height="694" rx="117" fill="none" stroke="#D2EBDE" stroke-width="6"/>
+  <!-- full-size squircle calendar card (same bounds as standard macOS app icons) -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#card)"/>
+  <path d="M100 286 A186 186 0 0 1 286 100 H738 A186 186 0 0 1 924 286 V318 H100 Z" fill="url(#top)"/>
+  <rect x="103" y="103" width="818" height="818" rx="183" fill="none" stroke="#DFF0E7" stroke-width="6"/>
 
-  <!-- calendar top bar -->
-  <path d="M140 338 A120 120 0 0 1 260 218 H764 A120 120 0 0 1 884 338 V404 H140 Z" fill="url(#top)"/>
+  <!-- binding rings inside the top bar -->
+  <rect x="318" y="136" width="64" height="156" rx="32" fill="#3E9068"/>
+  <rect x="642" y="136" width="64" height="156" rx="32" fill="#3E9068"/>
+  <rect x="334" y="152" width="18" height="92" rx="9" fill="#FFFFFF" fill-opacity="0.28"/>
+  <rect x="658" y="152" width="18" height="92" rx="9" fill="#FFFFFF" fill-opacity="0.28"/>
 
-  <!-- binding rings -->
-  <rect x="340" y="146" width="66" height="158" rx="33" fill="#3E9068"/>
-  <rect x="618" y="146" width="66" height="158" rx="33" fill="#3E9068"/>
-  <rect x="356" y="162" width="18" height="94" rx="9" fill="#FFFFFF" fill-opacity="0.28"/>
-  <rect x="634" y="162" width="18" height="94" rx="9" fill="#FFFFFF" fill-opacity="0.28"/>
+  <!-- warm accent dot -->
+  <circle cx="816" cy="250" r="26" fill="#FFD48A"/>
 
   <!-- sprout -->
   <g filter="url(#soft)">
-    <path d="M512 800 C512 724 512 660 512 590" fill="none" stroke="#3E9C73" stroke-width="34" stroke-linecap="round"/>
-    <path d="M512 664 C518 568 598 500 698 492 C692 592 610 658 512 664 Z" fill="url(#leaf)"/>
-    <path d="M512 704 C438 712 368 666 338 580 C428 562 504 608 512 704 Z" fill="url(#leaf2)"/>
+    <path d="M512 836 C512 748 512 676 512 600" fill="none" stroke="#3E9C73" stroke-width="38" stroke-linecap="round"/>
+    <path d="M512 676 C520 566 610 490 724 482 C716 594 622 668 512 676 Z" fill="url(#leaf)"/>
+    <path d="M512 722 C428 730 348 678 314 580 C416 560 502 614 512 722 Z" fill="url(#leaf2)"/>
   </g>
-  <path d="M546 626 C584 582 634 550 676 534" fill="none" stroke="#E8F8EF" stroke-opacity="0.55" stroke-width="12" stroke-linecap="round"/>
-  <path d="M462 662 C428 650 396 624 374 600" fill="none" stroke="#F0FBF5" stroke-opacity="0.55" stroke-width="10" stroke-linecap="round"/>
-
-  <!-- tiny warm accent dot -->
-  <circle cx="792" cy="352" r="24" fill="#FFD48A"/>
+  <path d="M550 634 C594 586 650 550 698 532" fill="none" stroke="#E8F8EF" stroke-opacity="0.55" stroke-width="13" stroke-linecap="round"/>
+  <path d="M456 676 C418 662 382 632 358 604" fill="none" stroke="#F0FBF5" stroke-opacity="0.55" stroke-width="11" stroke-linecap="round"/>
 </svg>
