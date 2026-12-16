@@ -1,0 +1,204 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { api } from '../api'
+
+const emit = defineEmits<{ (e: 'close'): void }>()
+
+const autostart = ref(false)
+const widgetVisible = ref(false)
+const message = ref('')
+const busy = ref(false)
+
+onMounted(async () => {
+  try {
+    autostart.value = await api.autostart.get()
+    widgetVisible.value = await api.settings.get<boolean>('widget_visible', false)
+  } catch (e) {
+    message.value = String(e)
+  }
+})
+
+async function toggleAutostart() {
+  const next = !autostart.value
+  try {
+    await api.autostart.set(next)
+    autostart.value = next
+  } catch (e) {
+    message.value = String(e)
+  }
+}
+
+async function toggleWidget() {
+  const next = !widgetVisible.value
+  try {
+    await api.widget.setVisible(next)
+    widgetVisible.value = next
+  } catch (e) {
+    message.value = String(e)
+  }
+}
+
+async function exportBackup() {
+  busy.value = true
+  message.value = ''
+  try {
+    const res = await api.backup.export()
+    if (res.canceled) return
+    message.value = `已导出到 ${res.filePath ?? ''}`
+  } catch (e) {
+    message.value = String(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function importBackup() {
+  if (!confirm('导入将覆盖同 id 且更新时间更新的条目，并恢复备份中的等级经验与称号，继续？')) return
+  busy.value = true
+  message.value = ''
+  try {
+    const res = await api.backup.import()
+    if (res.canceled) return
+    message.value = `导入完成：新增 ${res.created ?? 0}，更新 ${res.updated ?? 0}，跳过 ${res.skipped ?? 0}`
+  } catch (e) {
+    message.value = String(e)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="modal-mask" @click.self="emit('close')">
+    <div class="settings-card">
+      <h3>设置</h3>
+      <div class="srow">
+        <span>开机自启</span>
+        <button
+          type="button"
+          class="switch"
+          :class="{ on: autostart }"
+          role="switch"
+          :aria-checked="autostart"
+          @click="toggleAutostart"
+        ></button>
+      </div>
+      <div class="srow">
+        <span>桌面挂件</span>
+        <button
+          type="button"
+          class="switch"
+          :class="{ on: widgetVisible }"
+          role="switch"
+          :aria-checked="widgetVisible"
+          @click="toggleWidget"
+        ></button>
+      </div>
+      <div class="sbtns">
+        <button type="button" class="pill mint" :disabled="busy" @click="exportBackup">导出备份</button>
+        <button type="button" class="pill ghost" :disabled="busy" @click="importBackup">导入备份</button>
+      </div>
+      <p class="hint">备份包含条目、等级经验与当前称号；导入不会重复发放经验。</p>
+      <p v-if="message" class="message">{{ message }}</p>
+      <div class="btnrow">
+        <button type="button" class="pill ghost" @click="emit('close')">关闭</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(74, 74, 66, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  padding: 24px;
+}
+.settings-card {
+  width: 360px;
+  max-width: 100%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+}
+h3 {
+  font-size: 15px;
+  margin: 0 0 12px;
+}
+.srow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px dashed #f3eee4;
+  font-size: 13px;
+}
+.srow:last-of-type {
+  border-bottom: none;
+}
+.switch {
+  width: 38px;
+  height: 22px;
+  border-radius: 99px;
+  background: #e4ded2;
+  border: none;
+  position: relative;
+  transition: background 0.15s;
+  padding: 0;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.15s;
+}
+.switch.on {
+  background: var(--mint-deep);
+}
+.switch.on::after {
+  left: 18px;
+}
+.sbtns {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.sbtns .pill {
+  flex: 1;
+  text-align: center;
+  padding: 9px 0;
+  font-size: 13px;
+}
+.hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 12px 0 0;
+  line-height: 1.6;
+}
+.message {
+  font-size: 12px;
+  color: var(--mint-ink);
+  margin: 8px 0 0;
+  word-break: break-all;
+}
+.btnrow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.btnrow .pill {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+</style>

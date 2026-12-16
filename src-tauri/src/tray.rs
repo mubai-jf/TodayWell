@@ -101,8 +101,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             }
             "toggle_main" => toggle_main(app),
             "toggle_widget" => {
-                let _ = widget::toggle(app);
-                refresh_tray(app);
+                widget::toggle(app);
             }
             "toggle_autostart" => {
                 let next = !autostart::is_enabled(app);

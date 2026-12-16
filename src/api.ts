@@ -64,6 +64,7 @@ export const api = {
       listen<LevelUpPayload>('profile:level-up', (e) => cb(e.payload)),
   },
   widget: {
+    setVisible: (visible: boolean) => invoke<null>('widget_set_visible', { visible }),
     openMain: (entryId?: string) => invoke<null>('widget_open_main', { entryId }),
   },
   app: {

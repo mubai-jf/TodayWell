@@ -79,6 +79,7 @@ pub fn run() {
             commands::backup_import,
             commands::profile_get,
             commands::profile_set_title,
+            commands::widget_set_visible,
             commands::widget_open_main,
         ])
         .build(tauri::generate_context!())

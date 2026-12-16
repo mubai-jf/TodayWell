@@ -154,13 +154,15 @@ pub fn settings_set(
 // ---- 以下命令在后续任务中接入真实实现，当前为占位 ----
 
 #[tauri::command]
-pub fn autostart_get() -> Result<bool, String> {
-    Err("NOT_IMPLEMENTED".into())
+pub fn autostart_get(app: AppHandle) -> Result<bool, String> {
+    Ok(crate::autostart::is_enabled(&app))
 }
 
 #[tauri::command]
-pub fn autostart_set(_enabled: bool) -> Result<(), String> {
-    Err("NOT_IMPLEMENTED".into())
+pub fn autostart_set(app: AppHandle, enabled: bool) -> Result<(), String> {
+    crate::autostart::set_enabled(&app, enabled)?;
+    crate::tray::refresh_tray(&app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -190,6 +192,12 @@ pub fn profile_set_title(
     drop(conn);
     let _ = app.emit("profile:changed", state_after.clone());
     Ok(state_after)
+}
+
+#[tauri::command]
+pub fn widget_set_visible(app: AppHandle, visible: bool) -> Result<(), String> {
+    crate::widget::set_visible(&app, visible);
+    Ok(())
 }
 
 #[tauri::command]

@@ -8,11 +8,13 @@ import CalendarView from './views/CalendarView.vue'
 import DayPanel from './views/DayPanel.vue'
 import LevelBadge from './components/LevelBadge.vue'
 import TitlePanel from './components/TitlePanel.vue'
+import SettingsPanel from './components/SettingsPanel.vue'
 
 const store = useEntriesStore()
 const profileStore = useProfileStore()
 
 const showTitles = ref(false)
+const showSettings = ref(false)
 const quote = ref(dailyQuote(todayStr()))
 let quoteTimer: number | undefined
 let toastTimer: number | undefined
@@ -81,7 +83,7 @@ onUnmounted(() => {
         <button class="navbtn" title="下个月" @click="store.nextMonth()">›</button>
         <button class="pill mint" @click="store.goToday()">回到今天</button>
       </div>
-      <button class="gear" title="设置">⚙</button>
+      <button class="gear" title="设置" @click="showSettings = true">⚙</button>
     </header>
 
     <main class="content">
@@ -94,6 +96,7 @@ onUnmounted(() => {
     <footer class="footer">{{ quote }}</footer>
 
     <TitlePanel v-if="showTitles" @close="showTitles = false" />
+    <SettingsPanel v-if="showSettings" @close="showSettings = false" />
 
     <Transition name="pop">
       <div v-if="profileStore.levelUpToast" class="levelup-toast">
