@@ -22,6 +22,26 @@ fn activate_app_macos() {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn bring_tray_menu_front(win: &tauri::WebviewWindow) {
+    if let Ok(ptr) = win.ns_window() {
+        let ns_win = unsafe { &*(ptr as *const objc2_app_kit::NSWindow) };
+        unsafe {
+            // 浮动菜单层级，确保盖在其他应用最大化/全屏窗口之上
+            ns_win.setLevel(101);
+            ns_win.setCollectionBehavior(
+                objc2_app_kit::NSWindowCollectionBehavior::CanJoinAllSpaces
+                    | objc2_app_kit::NSWindowCollectionBehavior::FullScreenAuxiliary
+                    | objc2_app_kit::NSWindowCollectionBehavior::IgnoresCycle
+                    | objc2_app_kit::NSWindowCollectionBehavior::Transient,
+            );
+            ns_win.setHidesOnDeactivate(false);
+            ns_win.orderFrontRegardless();
+            ns_win.makeKeyAndOrderFront(None);
+        }
+    }
+}
+
 pub fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -79,6 +99,7 @@ fn show_or_hide_tray_menu(app: &AppHandle, rect: Option<tauri::Rect>) {
                 .skip_taskbar(true)
                 .always_on_top(true)
                 .shadow(false)
+                .accept_first_mouse(true)
                 .visible(false)
                 .build();
             match built {
@@ -116,6 +137,8 @@ fn show_or_hide_tray_menu(app: &AppHandle, rect: Option<tauri::Rect>) {
     }
 
     let _ = win.show();
+    #[cfg(target_os = "macos")]
+    bring_tray_menu_front(&win);
     let _ = win.set_focus();
     let _ = tauri::Emitter::emit(app, "tray-menu:refresh", ());
 }
