@@ -120,8 +120,8 @@ function onPanelScroll() {
 }
 
 onMounted(async () => {
-  unlistenFocus = await api.app.onFocusEntry((payload) => {
-    if (payload.date) void store.selectDate(payload.date)
+  unlistenFocus = await api.app.onFocusEntry(async (payload) => {
+    if (payload.date) await store.selectDate(payload.date)
     if (!payload.entryId) {
       if (payload.kind === 'note') {
         editingNote.value = null

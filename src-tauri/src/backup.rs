@@ -225,7 +225,7 @@ mod tests {
     fn full_fields_roundtrip_are_identical() {
         let src = mem();
         // 完整待办：时刻、提醒、完成、经验发放
-        let todo = entries::create(
+        entries::create(
             &src,
             EntryInput {
                 kind: "todo".into(),

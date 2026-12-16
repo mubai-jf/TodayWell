@@ -221,6 +221,7 @@ pub fn backup_import(app: AppHandle, state: State<'_, AppState>) -> Result<Value
     let _ = app.emit("entries:changed", ());
     let _ = app.emit("profile:changed", profile_state);
     crate::tray::refresh_tray(&app);
+    crate::reminders::wake();
     Ok(serde_json::json!({
         "canceled": false,
         "created": result.created,
