@@ -140,14 +140,25 @@ watch(
 onMounted(async () => {
   unlistenFocus = await api.app.onFocusEntry(async (payload) => {
     if (payload.date) await store.selectDate(payload.date)
-    if (!payload.entryId) {
-      if (payload.kind === 'note') {
-        editingNote.value = null
-        noteModal.value = true
-      } else {
-        editingTodo.value = null
-        todoModal.value = true
+    if (payload.entryId) {
+      const target = store.dayEntries.find((e) => e.id === payload.entryId)
+      if (target) {
+        if (target.kind === 'note') {
+          editingNote.value = target
+          noteModal.value = true
+        } else {
+          editingTodo.value = target
+          todoModal.value = true
+        }
       }
+      return
+    }
+    if (payload.kind === 'note') {
+      editingNote.value = null
+      noteModal.value = true
+    } else {
+      editingTodo.value = null
+      todoModal.value = true
     }
   })
 })

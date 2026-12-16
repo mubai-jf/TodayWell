@@ -79,7 +79,8 @@ export const api = {
   },
   widget: {
     setVisible: (visible: boolean) => invoke<null>('widget_set_visible', { visible }),
-    openMain: (entryId?: string) => invoke<null>('widget_open_main', { entryId }),
+    openMain: (entryId?: string, date?: string) =>
+      invoke<null>('widget_open_main', { entryId, date }),
   },
   account: {
     state: () => invoke<AccountState>('account_state'),

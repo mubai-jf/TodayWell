@@ -256,11 +256,15 @@ pub fn widget_set_visible(app: AppHandle, visible: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn widget_open_main(app: AppHandle, entry_id: Option<String>) -> Result<(), String> {
+pub fn widget_open_main(
+    app: AppHandle,
+    entry_id: Option<String>,
+    date: Option<String>,
+) -> Result<(), String> {
     crate::tray::show_main(&app);
-    let payload = match entry_id {
-        Some(id) => serde_json::json!({ "entryId": id }),
-        None => serde_json::json!({}),
+    let payload = match (entry_id, date) {
+        (Some(id), date) => serde_json::json!({ "entryId": id, "date": date }),
+        (None, _) => serde_json::json!({}),
     };
     let _ = app.emit("app:focus-entry", payload);
     Ok(())

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { api } from '../api'
@@ -157,6 +157,65 @@ function onHeaderDown(e: PointerEvent) {
   window.addEventListener('pointerup', onHeaderUp, { once: true })
 }
 
+const ctxMenu = ref<{ x: number; y: number } | null>(null)
+const addingKind = ref<'todo' | 'note' | null>(null)
+const quickText = ref('')
+const quickInput = ref<HTMLInputElement | null>(null)
+
+function openCtxMenu(e: MouseEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  const x = Math.max(8, Math.min(e.clientX, window.innerWidth - 148))
+  const y = Math.max(8, Math.min(e.clientY, window.innerHeight - 96))
+  ctxMenu.value = { x, y }
+}
+
+function closeCtxMenu() {
+  ctxMenu.value = null
+}
+
+async function startAdd(kind: 'todo' | 'note') {
+  ctxMenu.value = null
+  addingKind.value = kind
+  quickText.value = ''
+  await nextTick()
+  quickInput.value?.focus()
+}
+
+function cancelAdd() {
+  addingKind.value = null
+  quickText.value = ''
+}
+
+async function submitAdd() {
+  const kind = addingKind.value
+  if (!kind) return
+  const text = quickText.value.trim()
+  if (!text) {
+    cancelAdd()
+    return
+  }
+  addingKind.value = null
+  quickText.value = ''
+  try {
+    if (kind === 'todo') {
+      await api.entries.create({ kind: 'todo', date: todayStr(), title: text })
+    } else {
+      await api.entries.create({ kind: 'note', date: todayStr(), content: text })
+    }
+  } catch {
+    /* 忽略失败，下次可重新新增 */
+  }
+}
+
+function onQuickBlur() {
+  if (addingKind.value) void submitAdd()
+}
+
+function editEntry(e: Entry) {
+  void api.widget.openMain(e.id, e.date)
+}
+
 function startResize(e: PointerEvent) {
   e.preventDefault()
   e.stopPropagation()
@@ -167,7 +226,7 @@ function startResize(e: PointerEvent) {
 </script>
 
 <template>
-  <div class="widget" data-tauri-drag-region @wheel="onWheel">
+  <div class="widget" data-tauri-drag-region @wheel="onWheel" @contextmenu="openCtxMenu">
     <div class="wh" title="点击打开今日事，按住可拖动" @pointerdown="onHeaderDown">
       <b>今日事</b>
       <span>{{ dateLabel }}</span>
@@ -178,6 +237,19 @@ function startResize(e: PointerEvent) {
       :class="{ scrolling: scrollingList }"
       @scroll.passive="onListScroll"
     >
+      <div v-if="addingKind" class="quick-add" :class="addingKind">
+        <span class="qd"></span>
+        <input
+          ref="quickInput"
+          v-model="quickText"
+          class="quick-input"
+          :maxlength="addingKind === 'note' ? 2000 : 200"
+          :placeholder="addingKind === 'note' ? '记一条备注，回车保存' : '要做什么？回车保存'"
+          @keydown.enter.prevent="submitAdd"
+          @keydown.esc.prevent="cancelAdd"
+          @blur="onQuickBlur"
+        />
+      </div>
       <section v-if="overdue.length > 0" class="group">
         <button type="button" class="ghead" @click="toggleGroup('overdue')">
           <span class="arr" :class="{ c: collapsed.overdue }">▾</span>
@@ -186,7 +258,7 @@ function startResize(e: PointerEvent) {
         <div v-show="!collapsed.overdue">
           <div v-for="e in overdue" :key="e.id" class="item">
             <button type="button" class="chk" aria-label="完成" @click.stop="toggleDone(e)"></button>
-            <div class="body">
+            <div class="body" @dblclick.stop="editEntry(e)">
               <span class="t">{{ e.title }}</span>
               <span class="tag over">{{ overdueSourceLabel(e.date, today, e.time) }}</span>
               <span v-if="e.reminder_at !== null" class="rtag">
@@ -205,7 +277,7 @@ function startResize(e: PointerEvent) {
         <div v-show="!collapsed.todo">
           <div v-for="e in pendingTodos" :key="e.id" class="item">
             <button type="button" class="chk" aria-label="完成" @click.stop="toggleDone(e)"></button>
-            <div class="body">
+            <div class="body" @dblclick.stop="editEntry(e)">
               <span class="t">{{ e.title }}</span>
               <span v-if="e.time" class="tag">{{ e.time }}</span>
               <span v-if="e.reminder_at !== null" class="rtag">
@@ -231,7 +303,7 @@ function startResize(e: PointerEvent) {
             >
               ✓
             </button>
-            <div class="body">
+            <div class="body" @dblclick.stop="editEntry(e)">
               <span class="t">{{ e.title }}</span>
               <span v-if="e.reminder_at !== null" class="rtag">
                 🔔 {{ reminderLabel(e.reminder_at, e.date) }}
@@ -247,7 +319,7 @@ function startResize(e: PointerEvent) {
           备注<span class="gc">{{ notes.length }}</span>
         </button>
         <div v-show="!collapsed.note">
-          <div v-for="e in notes" :key="e.id" class="wnote">
+          <div v-for="e in notes" :key="e.id" class="wnote" @dblclick.stop="editEntry(e)">
             {{ e.content }}
           </div>
         </div>
@@ -257,6 +329,17 @@ function startResize(e: PointerEvent) {
     </div>
     <div class="wfoot">今天也要好好爱自己</div>
     <div class="resize-handle" title="拖动调整大小" @pointerdown="startResize"></div>
+    <template v-if="ctxMenu">
+      <div class="ctx-mask" @click="closeCtxMenu" @contextmenu.prevent="closeCtxMenu"></div>
+      <div class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }">
+        <button type="button" class="ctx-item" @click="startAdd('todo')">
+          <span class="ctx-dot todo"></span>新增待办
+        </button>
+        <button type="button" class="ctx-item" @click="startAdd('note')">
+          <span class="ctx-dot note"></span>新增备注
+        </button>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -473,5 +556,88 @@ function startResize(e: PointerEvent) {
   margin-top: 6px;
   border-top: 1px dashed #efe9dd;
   padding-top: 8px;
+}
+
+.quick-add {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 0;
+  border-bottom: 1px dashed #f3eee4;
+}
+.quick-add .qd {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.quick-add.todo .qd {
+  background: #7fa650;
+}
+.quick-add.note .qd {
+  background: #f29b4b;
+}
+.quick-input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #ede7da;
+  background: #fffdf9;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+  color: #5b584f;
+  font-family: inherit;
+  outline: none;
+  user-select: text;
+}
+.quick-input:focus {
+  border-color: var(--mint-deep);
+}
+.ctx-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 88;
+}
+.ctx-menu {
+  position: fixed;
+  z-index: 89;
+  width: 140px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+.ctx-item:hover {
+  background: #f4faf6;
+}
+.ctx-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.ctx-dot.todo {
+  background: #7fa650;
+}
+.ctx-dot.note {
+  background: #f29b4b;
 }
 </style>
