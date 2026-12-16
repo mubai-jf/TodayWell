@@ -124,8 +124,8 @@ watch(
   async (req) => {
     if (!req) return
     const { date, kind } = req
-    store.clearCreateRequest()
     await store.selectDate(date)
+    store.clearCreateRequest()
     if (kind === 'note') {
       editingNote.value = null
       noteModal.value = true

@@ -166,6 +166,7 @@ watch(
       }
     }
   },
+  { flush: 'sync' },
 )
 
 watch(
