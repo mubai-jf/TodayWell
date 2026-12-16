@@ -133,7 +133,7 @@ describe('DayPanel edit save flow', () => {
     await flushPromises()
 
     await wrapper.find('button.item-body').trigger('click')
-    const input = wrapper.find('input[type="text"]')
+    const input = wrapper.find('textarea')
     expect(input.exists()).toBe(true)
     await input.setValue('修改后的标题')
     const saveBtn = wrapper.findAll('button').find((b) => b.text() === '保存')

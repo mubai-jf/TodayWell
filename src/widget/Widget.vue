@@ -144,6 +144,11 @@ function open(id?: string) {
   align-items: center;
   gap: 2px;
 }
+.body .t {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.4;
+}
 .tag {
   font-size: 10px;
   border-radius: 99px;

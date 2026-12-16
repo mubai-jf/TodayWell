@@ -372,6 +372,11 @@ async function toggleDone(e: Entry) {
   flex-wrap: wrap;
   gap: 2px;
 }
+.item-body .t {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.5;
+}
 .done .t {
   color: #c6c1b6;
   text-decoration: line-through;

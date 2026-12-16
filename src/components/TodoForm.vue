@@ -127,7 +127,12 @@ async function remove() {
       <h3>{{ entry ? '编辑待办' : '新建待办' }}</h3>
       <label class="field">
         <span>标题</span>
-        <input v-model="title" class="input" type="text" placeholder="要做什么？" autofocus />
+        <textarea
+          v-model="title"
+          class="input title-area"
+          placeholder="要做什么？"
+          autofocus
+        ></textarea>
       </label>
       <div class="row2">
         <div class="field">
@@ -220,6 +225,13 @@ h3 {
 }
 .input:focus {
   border-color: var(--mint-deep);
+}
+.title-area {
+  min-height: 64px;
+  line-height: 1.6;
+  resize: vertical;
+  white-space: pre-wrap;
+  font-family: inherit;
 }
 .row2 {
   display: flex;
