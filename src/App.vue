@@ -28,7 +28,6 @@ const YEAR_ITEM_H = 36
 
 const yearList = ref<HTMLElement | null>(null)
 const yearHighlight = ref(store.viewYear)
-let yearScrollTimer: number | undefined
 let yearRaf = 0
 
 const months = Array.from({ length: 12 }, (_, i) => i + 1)
@@ -57,12 +56,7 @@ function onYearScroll() {
     if (!el) return
     const idx = Math.min(YEARS.length - 1, Math.max(0, Math.round(el.scrollTop / YEAR_ITEM_H)))
     const y = YEARS[idx]
-    if (y === undefined) return
-    yearHighlight.value = y
-    if (yearScrollTimer !== undefined) window.clearTimeout(yearScrollTimer)
-    yearScrollTimer = window.setTimeout(() => {
-      if (y !== store.viewYear) void store.setMonth(y, store.viewMonth)
-    }, 180)
+    if (y !== undefined) yearHighlight.value = y
   })
 }
 function pickYear(year: number) {
@@ -96,7 +90,6 @@ onMounted(() => {
 onUnmounted(() => {
   if (quoteTimer !== undefined) window.clearInterval(quoteTimer)
   if (toastTimer !== undefined) window.clearTimeout(toastTimer)
-  if (yearScrollTimer !== undefined) window.clearTimeout(yearScrollTimer)
   if (yearRaf) cancelAnimationFrame(yearRaf)
 })
 </script>
