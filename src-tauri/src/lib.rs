@@ -4,6 +4,7 @@ use tauri::{Manager, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
 pub mod autostart;
+pub mod backup;
 pub mod commands;
 pub mod db;
 pub mod entries;

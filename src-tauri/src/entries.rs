@@ -123,8 +123,19 @@ pub fn list_by_date(conn: &Connection, date: &str) -> Result<Vec<Entry>, String>
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
 }
 
-pub fn list_overdue(conn: &Connection, today: &str) -> Result<Vec<Entry>, String> {
-    if !is_valid_date(today) {
+pub fn list_all_active(conn: &Connection) -> Result<Vec<Entry>, String> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT {SELECT_COLS} FROM entries WHERE deleted_at IS NULL ORDER BY date, kind, COALESCE(time, ''), created_at"
+        ))
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], row_to_entry)
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+}
+
+pub fn list_overdue(conn: &Connection, today: &str) -> Result<Vec<Entry>, String> {    if !is_valid_date(today) {
         return Err("INVALID_DATE".into());
     }
     let mut stmt = conn

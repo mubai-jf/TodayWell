@@ -166,13 +166,56 @@ pub fn autostart_set(app: AppHandle, enabled: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn backup_export() -> Result<Value, String> {
-    Err("NOT_IMPLEMENTED".into())
+pub fn backup_export(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let file_name = format!(
+        "todaywell-backup-{}.json",
+        chrono::Local::now().format("%Y%m%d")
+    );
+    let chosen = app
+        .dialog()
+        .file()
+        .set_file_name(&file_name)
+        .blocking_save_file();
+    let Some(file_path) = chosen else {
+        return Ok(serde_json::json!({ "canceled": true }));
+    };
+    let path = file_path.into_path().map_err(|e| e.to_string())?;
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    crate::backup::export_to_file(&conn, &path, now_ms())?;
+    Ok(serde_json::json!({
+        "canceled": false,
+        "filePath": path.to_string_lossy()
+    }))
 }
 
 #[tauri::command]
-pub fn backup_import() -> Result<Value, String> {
-    Err("NOT_IMPLEMENTED".into())
+pub fn backup_import(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let chosen = app
+        .dialog()
+        .file()
+        .add_filter("JSON", &["json"])
+        .blocking_pick_file();
+    let Some(file_path) = chosen else {
+        return Ok(serde_json::json!({ "canceled": true }));
+    };
+    let path = file_path.into_path().map_err(|e| e.to_string())?;
+    let result = {
+        let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+        let result = crate::backup::import_from_file(&conn, &path)?;
+        let profile_state = profile::get_state(&conn, now_ms())?;
+        (result, profile_state)
+    };
+    let (result, profile_state) = result;
+    let _ = app.emit("entries:changed", ());
+    let _ = app.emit("profile:changed", profile_state);
+    Ok(serde_json::json!({
+        "canceled": false,
+        "created": result.created,
+        "updated": result.updated,
+        "skipped": result.skipped
+    }))
 }
 
 #[tauri::command]
