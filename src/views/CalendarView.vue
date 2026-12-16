@@ -383,8 +383,12 @@ function onCellClick(key: string, inMonth: boolean) {
   border-color: #b8e2cc;
 }
 .day.selected {
-  outline: 2px solid var(--mint-deep);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--mint-deep);
+}
+.day:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--mint-deep);
 }
 .day.weekend {
   background: #fff3f3;
