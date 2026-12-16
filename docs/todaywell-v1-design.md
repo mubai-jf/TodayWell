@@ -18,7 +18,7 @@ V1 是 Mac + Windows 纯本地桌面版：打开即是月历，点某一天记�
 | 层 | 选型 | 说明 |
 |---|---|---|
 | 桌面壳 | Tauri 2（Rust 核心 + 系统 WebView） | 安装包 5–15MB 级、常驻内存远低于 Electron；后台能力在 Rust 进程内运行 |
-| 前端 | Vue 3 + TypeScript + Pinia + Vite + FullCalendar（仅 dayGrid 月视图） | 月历网格、日期格自定义渲染、dateClick |
+| 前端 | Vue 3 + TypeScript + Pinia + Vite + 自绘月历网格 | 纯函数 `monthGrid` 生成周一起始月历，格内节假日/圆点随数据实时更新，无额外 UI 库负担 |
 | 本地存储 | SQLite（Rust 侧 rusqlite，bundled 编译） | 无原生模块打包问题；按日期字符串查询；配置量小用键值表 |
 | 系统能力（Rust） | 托盘（Tauri 内置）、通知（tauri-plugin-notification）、自启（tauri-plugin-autostart）、对话框（tauri-plugin-dialog）、单实例（tauri-plugin-single-instance） | 不依赖界面进程运行 |
 | 测试 | 前端 Vitest（纯函数）+ Rust `cargo test`（仓储/提醒/等级/备份） | 业务规则在 Rust 端统一测试 |

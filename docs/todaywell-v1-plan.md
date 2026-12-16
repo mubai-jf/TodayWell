@@ -6,7 +6,7 @@
 
 **Architecture:** Tauri 2 = Rust 后端（唯一数据所有者：SQLite 经 rusqlite、Tauri commands、提醒扫描、托盘、自启、挂件窗口、导出导入、等级服务）+ Vue 3/TS 前端（主窗口与挂件共用前端产物，经 `api.ts` 调 `invoke` 与事件监听，不直接访问数据库）。后端变更后 `emit` 事件驱动前端刷新。
 
-**Tech Stack:** Tauri 2 + Rust（rusqlite bundled、serde、uuid、chrono、tauri-plugin-notification/autostart/dialog/single-instance、objc2 仅 macOS）+ Vue 3 + Pinia + TypeScript + Vite + FullCalendar（core/daygrid/interaction）+ 前端 Vitest + Rust cargo test
+**Tech Stack:** Tauri 2 + Rust（rusqlite bundled、serde、uuid、chrono、tauri-plugin-notification/autostart/dialog/single-instance、objc2 仅 macOS）+ Vue 3 + Pinia + TypeScript + Vite + 自绘月历网格 + 前端 Vitest + Rust cargo test
 
 **Spec:** `docs/todaywell-v1-design.md`
 

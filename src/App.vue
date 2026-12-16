@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useEntriesStore } from './stores/entries'
+import CalendarView from './views/CalendarView.vue'
 
 const store = useEntriesStore()
 
@@ -50,7 +51,7 @@ onMounted(() => {
     </header>
 
     <main class="content">
-      <div class="placeholder">正在加载…</div>
+      <CalendarView />
     </main>
 
     <footer class="footer"></footer>

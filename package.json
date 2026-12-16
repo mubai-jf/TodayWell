@@ -26,10 +26,6 @@
   },
   "homepage": "https://github.com/mubai-jf/TodayWell#readme",
   "dependencies": {
-    "@fullcalendar/core": "^6.1.22",
-    "@fullcalendar/daygrid": "^6.1.22",
-    "@fullcalendar/interaction": "^6.1.22",
-    "@fullcalendar/vue3": "^7.1.5",
     "@tauri-apps/api": "^2.13.0",
     "pinia": "^4.1.0",
     "vue": "^3.5.47"
