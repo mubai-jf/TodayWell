@@ -4,6 +4,7 @@ import type { Entry } from '../types'
 import { useEntriesStore } from '../stores/entries'
 import { dayMark } from '../lib/holidays'
 import { overdueSourceLabel } from '../lib/todos'
+import { randomEncourage } from '../lib/quotes'
 import TodoForm from '../components/TodoForm.vue'
 import NoteForm from '../components/NoteForm.vue'
 
@@ -52,8 +53,19 @@ function openEditNote(e: Entry) {
   editingNote.value = e
   noteModal.value = true
 }
-function toggleDone(e: Entry) {
-  void store.setDone(e.id, e.done_at === null)
+const encourage = ref<string | null>(null)
+let encourageTimer: number | undefined
+
+async function toggleDone(e: Entry) {
+  const markingDone = e.done_at === null
+  await store.setDone(e.id, markingDone)
+  if (markingDone) {
+    encourage.value = randomEncourage()
+    if (encourageTimer !== undefined) window.clearTimeout(encourageTimer)
+    encourageTimer = window.setTimeout(() => {
+      encourage.value = null
+    }, 2500)
+  }
 }
 </script>
 
@@ -139,6 +151,10 @@ function toggleDone(e: Entry) {
       <button type="button" class="pill mint" @click="openNewTodo">＋ 待办</button>
       <button type="button" class="pill pink" @click="openNewNote">＋ 备注</button>
     </footer>
+
+    <Transition name="pop">
+      <span v-if="encourage" class="encourage-pop">{{ encourage }}</span>
+    </Transition>
 
     <TodoForm
       v-if="todoModal"
@@ -299,5 +315,30 @@ function toggleDone(e: Entry) {
 .panel-actions .pill {
   padding: 7px 14px;
   font-size: 13px;
+}
+.encourage-pop {
+  position: absolute;
+  right: 22px;
+  bottom: 56px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--mint-ink);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.pop-enter-active,
+.pop-leave-active {
+  transition: opacity 0.3s, transform 0.3s;
+}
+.pop-enter-from,
+.pop-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.day-panel {
+  position: relative;
 }
 </style>

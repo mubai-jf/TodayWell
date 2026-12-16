@@ -1,8 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useEntriesStore } from './stores/entries'
+import { todayStr } from './lib/date'
+import { dailyQuote } from './lib/quotes'
 import CalendarView from './views/CalendarView.vue'
 import DayPanel from './views/DayPanel.vue'
+
+let quoteTimer: number | undefined
+const quote = ref(dailyQuote(todayStr()))
+
+onMounted(() => {
+  quoteTimer = window.setInterval(() => {
+    const next = dailyQuote(todayStr())
+    if (next !== quote.value) quote.value = next
+    // 跨天时也刷新 store 的“今天”与逾期列表
+    if (store.today !== todayStr()) void store.reload()
+  }, 60_000)
+})
+
+onUnmounted(() => {
+  if (quoteTimer !== undefined) window.clearInterval(quoteTimer)
+})
 
 const store = useEntriesStore()
 
@@ -58,7 +76,7 @@ onMounted(() => {
       </div>
     </main>
 
-    <footer class="footer"></footer>
+    <footer class="footer">{{ quote }}</footer>
   </div>
 </template>
 
