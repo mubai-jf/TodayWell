@@ -1,7 +1,9 @@
+use std::sync::atomic::Ordering;
 use std::sync::Mutex;
-use tauri::Manager;
+use tauri::{Manager, WindowEvent};
 use tauri_plugin_autostart::MacosLauncher;
 
+pub mod autostart;
 pub mod commands;
 pub mod db;
 pub mod entries;
@@ -9,12 +11,14 @@ pub mod model;
 pub mod profile;
 pub mod reminders;
 pub mod settings;
+pub mod tray;
+pub mod widget;
 
 pub use commands::AppState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
@@ -22,10 +26,7 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
+            tray::show_main(app);
         }))
         .setup(|app| {
             let dir = app
@@ -33,10 +34,31 @@ pub fn run() {
                 .app_data_dir()
                 .expect("failed to resolve app data dir");
             std::fs::create_dir_all(&dir).expect("failed to create app data dir");
-            let conn = db::open_database(&dir.join("todaywell.db")).expect("failed to open database");
+            let conn =
+                db::open_database(&dir.join("todaywell.db")).expect("failed to open database");
             app.manage(AppState {
                 db: Mutex::new(conn),
             });
+            app.manage(tray::AppLifecycle {
+                quitting: std::sync::atomic::AtomicBool::new(false),
+            });
+            if let Some(w) = app.get_webview_window("main") {
+                let handle = app.handle().clone();
+                let win = w.clone();
+                w.on_window_event(move |event| {
+                    if let WindowEvent::CloseRequested { api, .. } = event {
+                        let quitting = handle
+                            .state::<tray::AppLifecycle>()
+                            .quitting
+                            .load(Ordering::SeqCst);
+                        if !quitting {
+                            api.prevent_close();
+                            let _ = win.hide();
+                        }
+                    }
+                });
+            }
+            tray::setup_tray(app.handle())?;
             let handle = app.handle().clone();
             std::thread::spawn(move || reminders::start_scanner(handle));
             Ok(())
@@ -59,6 +81,12 @@ pub fn run() {
             commands::profile_set_title,
             commands::widget_open_main,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+
+    app.run(|app_handle, event| {
+        if let tauri::RunEvent::Reopen { .. } = event {
+            tray::show_main(app_handle);
+        }
+    });
 }

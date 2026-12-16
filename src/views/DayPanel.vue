@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { UnlistenFn } from '@tauri-apps/api/event'
 import type { Entry } from '../types'
+import { api } from '../api'
 import { useEntriesStore } from '../stores/entries'
 import { dayMark } from '../lib/holidays'
 import { overdueSourceLabel } from '../lib/todos'
@@ -55,6 +57,22 @@ function openEditNote(e: Entry) {
 }
 const encourage = ref<string | null>(null)
 let encourageTimer: number | undefined
+let unlistenFocus: UnlistenFn | undefined
+
+onMounted(async () => {
+  unlistenFocus = await api.app.onFocusEntry((payload) => {
+    if (payload.date) void store.selectDate(payload.date)
+    if (!payload.entryId) {
+      editingTodo.value = null
+      todoModal.value = true
+    }
+  })
+})
+
+onUnmounted(() => {
+  if (encourageTimer !== undefined) window.clearTimeout(encourageTimer)
+  unlistenFocus?.()
+})
 
 async function toggleDone(e: Entry) {
   const markingDone = e.done_at === null
