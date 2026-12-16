@@ -198,7 +198,10 @@ async function importBackup() {
 <template>
   <div class="modal-mask" @click.self="emit('close')">
     <div class="settings-card">
-      <h3>设置</h3>
+      <div class="head-row">
+        <h3>设置</h3>
+        <button type="button" class="pill ghost close-btn" @click="emit('close')">关闭</button>
+      </div>
       <div class="srow">
         <span>字体大小</span>
         <div class="seg">
@@ -303,13 +306,9 @@ async function importBackup() {
       <p class="hint">备份包含条目、等级经验与当前称号；导入不会重复发放经验。</p>
       <p v-if="message" class="message">{{ message }}</p>
       <p class="shortcuts-hint">
-        快捷键：⌘/Ctrl+Shift+Space 显示/隐藏主界面 · ⌘/Ctrl+Alt+T 快速新建待办 · ⌘/Ctrl+Alt+N 快速新建备注（mac 上 ⌘ 即 Command，Alt 即 Option）
+        快捷键：⌘/Ctrl+Shift+Space 显隐主界面 · ⌘/Ctrl+Alt+T 新建待办 · ⌘/Ctrl+Alt+N 新建备注
       </p>
-      <p class="version">今日事 TodayWell v{{ appVersion }}</p>
-      <p class="author">作者：mubai-jf</p>
-      <div class="btnrow">
-        <button type="button" class="pill ghost" @click="emit('close')">关闭</button>
-      </div>
+      <p class="footer-line">今日事 TodayWell v{{ appVersion }} · 作者：mubai-jf</p>
     </div>
 
     <div v-if="authOpen" class="auth-mask" @click.self="authOpen = false">
@@ -516,12 +515,18 @@ h3 {
 .auth-card .hint {
   margin-top: 10px;
 }
-.version {
-  margin: 12px 0 0;
-  font-size: 11px;
-  color: #c0baad;
-  text-align: center;
-  letter-spacing: 0.5px;
+.head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.head-row h3 {
+  margin: 0;
+}
+.close-btn {
+  padding: 4px 12px;
+  font-size: 12px;
 }
 .shortcuts-hint {
   margin: 10px 0 0;
@@ -530,8 +535,8 @@ h3 {
   color: #b3ac9d;
   text-align: center;
 }
-.author {
-  margin: 4px 0 0;
+.footer-line {
+  margin: 8px 0 0;
   font-size: 11px;
   color: #c0baad;
   text-align: center;
