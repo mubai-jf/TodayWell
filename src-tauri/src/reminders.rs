@@ -200,6 +200,47 @@ mod tests {
     }
 
     #[test]
+    fn updating_reminder_time_resets_fired_flag_and_refires() {
+        let conn = mem();
+        add_todo(&conn, "a", Some(1000));
+        assert_eq!(scan_once(&conn, 2000).unwrap().len(), 1);
+        assert_eq!(repo::get(&conn, "a").unwrap().unwrap().reminder_fired, 1);
+
+        // 仅修改标题，不应重置已触发标记
+        repo::update(
+            &conn,
+            "a",
+            crate::model::EntryPatch {
+                title: Some("新标题".into()),
+                ..Default::default()
+            },
+            2100,
+        )
+        .unwrap();
+        assert_eq!(repo::get(&conn, "a").unwrap().unwrap().reminder_fired, 1);
+        assert!(scan_once(&conn, 2200).unwrap().is_empty());
+
+        // 修改提醒时间后应重置为未触发，到新时间再次提醒
+        repo::update(
+            &conn,
+            "a",
+            crate::model::EntryPatch {
+                reminder_at: Some(Some(5000)),
+                ..Default::default()
+            },
+            2300,
+        )
+        .unwrap();
+        let updated = repo::get(&conn, "a").unwrap().unwrap();
+        assert_eq!(updated.reminder_at, Some(5000));
+        assert_eq!(updated.reminder_fired, 0);
+        assert!(scan_once(&conn, 4000).unwrap().is_empty());
+        let due = scan_once(&conn, 5000).unwrap();
+        assert_eq!(due.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), vec!["a"]);
+        assert_eq!(repo::get(&conn, "a").unwrap().unwrap().reminder_fired, 1);
+    }
+
+    #[test]
     fn compute_due_boundaries() {
         let base = Entry {
             id: "x".into(),

@@ -219,17 +219,19 @@ pub fn update(
         content = String::new();
     }
     validate_entry(&kind, &date, &time, &title, &content)?;
+    let reminder_given = patch.reminder_at.is_some();
     let reminder_at = match patch.reminder_at {
         Some(v) => v,
         None => current.reminder_at,
     };
+    let reminder_fired = if reminder_given { 0 } else { current.reminder_fired };
     let done_at = match patch.done_at {
         Some(v) => v,
         None => current.done_at,
     };
     conn.execute(
-        "UPDATE entries SET date = ?2, time = ?3, title = ?4, content = ?5, reminder_at = ?6, done_at = ?7, updated_at = ?8 WHERE id = ?1",
-        params![id, date, time, title, content, reminder_at, done_at, now_ms],
+        "UPDATE entries SET date = ?2, time = ?3, title = ?4, content = ?5, reminder_at = ?6, reminder_fired = ?7, done_at = ?8, updated_at = ?9 WHERE id = ?1",
+        params![id, date, time, title, content, reminder_at, reminder_fired, done_at, now_ms],
     )
     .map_err(|e| e.to_string())?;
     get_active(conn, id)?.ok_or_else(|| "ENTRY_NOT_FOUND".into())

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import type { Entry } from '../types'
+import { ref, watch } from 'vue'
+import type { Entry, EntryPatch } from '../types'
 import { useEntriesStore } from '../stores/entries'
 import { pad2 } from '../lib/date'
 import DatePickerField from './DatePickerField.vue'
@@ -43,10 +43,16 @@ const reminderDate = ref(initialReminder.date)
 const reminderTime = ref(initialReminder.time)
 
 const error = ref('')
+const reminderTouched = ref(false)
+
+watch([reminderDate, reminderTime], () => {
+  reminderTouched.value = true
+})
 
 function toggleReminder() {
   const turningOn = !reminderOn.value
   reminderOn.value = turningOn
+  reminderTouched.value = true
   if (turningOn) {
     reminderDate.value = date.value
     reminderTime.value = time.value ?? currentTime()
@@ -80,12 +86,15 @@ async function save() {
   error.value = ''
   try {
     if (props.entry) {
-      const saved = await store.update(props.entry.id, {
+      const patch: EntryPatch = {
         date: date.value,
         time: time.value,
         title: t,
-        reminder_at: reminderAt,
-      })
+      }
+      if (reminderAt !== props.entry.reminder_at || reminderTouched.value) {
+        patch.reminder_at = reminderAt
+      }
+      const saved = await store.update(props.entry.id, patch)
       emit('saved', { entry: saved, created: false })
     } else {
       const saved = await store.create({
