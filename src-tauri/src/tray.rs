@@ -1,5 +1,5 @@
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::AppState;
@@ -7,6 +7,21 @@ use crate::{autostart, entries, settings, widget};
 
 pub struct AppLifecycle {
     pub quitting: std::sync::atomic::AtomicBool,
+}
+
+#[cfg(target_os = "macos")]
+fn activate_app_macos() {
+    #[allow(deprecated)]
+    unsafe {
+        let current = objc2_app_kit::NSRunningApplication::currentApplication();
+        let _ = current.activateWithOptions(
+            objc2_app_kit::NSApplicationActivationOptions::NSApplicationActivateAllWindows
+                | objc2_app_kit::NSApplicationActivationOptions::NSApplicationActivateIgnoringOtherApps,
+        );
+        let mtm = objc2_foundation::MainThreadMarker::new_unchecked();
+        let ns_app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+        ns_app.activateIgnoringOtherApps(true);
+    }
 }
 
 pub fn show_main(app: &AppHandle) {
@@ -29,18 +44,7 @@ pub fn show_main(app: &AppHandle) {
                 }
                 let _ = win.show();
                 let _ = win.set_focus();
-                #[allow(deprecated)]
-                unsafe {
-                    let _ = objc2_app_kit::NSRunningApplication::currentApplication()
-                        .activateWithOptions(
-                            objc2_app_kit::NSApplicationActivationOptions::NSApplicationActivateAllWindows
-                                | objc2_app_kit::NSApplicationActivationOptions::NSApplicationActivateIgnoringOtherApps,
-                        );
-                }
-                let mtm = unsafe { objc2_foundation::MainThreadMarker::new_unchecked() };
-                let ns_app = objc2_app_kit::NSApplication::sharedApplication(mtm);
-                #[allow(deprecated)]
-                ns_app.activateIgnoringOtherApps(true);
+                activate_app_macos();
             });
         }
     }
@@ -149,7 +153,25 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .icon(icon)
         .icon_as_template(true)
         .menu(&menu)
-        .show_menu_on_left_click(true)
+        .show_menu_on_left_click(false)
+        .show_menu_on_right_click(true)
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                let app = tray.app_handle().clone();
+                let _ = app.clone().run_on_main_thread(move || {
+                    #[cfg(target_os = "macos")]
+                    activate_app_macos();
+                    if let Some(t) = app.tray_by_id("main-tray") {
+                        let _ = t.show_menu();
+                    }
+                });
+            }
+        })
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open_todo" | "open_note" => show_main(app),
             "quick_add" => {
