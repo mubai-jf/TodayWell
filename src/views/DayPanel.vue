@@ -100,6 +100,9 @@ function showEncourage(text: string) {
 }
 
 function onSaved(info: { entry: Entry; created: boolean }) {
+  if (info.entry.date !== store.selectedDate) {
+    void store.selectDate(info.entry.date)
+  }
   if (!info.created) return
   if (isRestDay(info.entry.date)) {
     showEncourage(restDayEncourage())
