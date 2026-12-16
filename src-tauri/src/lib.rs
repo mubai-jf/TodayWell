@@ -107,13 +107,13 @@ pub fn run() {
                         if !quitting {
                             api.prevent_close();
                             let _ = win.hide();
+                            tray::set_accessory_policy(&handle);
                         }
                     }
                 });
             }
             autostart::refresh_if_enabled(app.handle());
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+            tray::set_accessory_policy(app.handle());
             tray::setup_tray(app.handle())?;
             if let Ok(menu) = build_app_menu(app.handle()) {
                 let _ = app.handle().set_menu(menu);

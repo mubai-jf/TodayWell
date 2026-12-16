@@ -21,7 +21,18 @@ fn activate_app_macos() {
     }
 }
 
+pub fn set_regular_policy(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+}
+
+pub fn set_accessory_policy(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+}
+
 pub fn show_main(app: &AppHandle) {
+    set_regular_policy(app);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -53,6 +64,7 @@ pub fn toggle_main(app: &AppHandle) {
         let focused = w.is_focused().unwrap_or(false);
         if visible && focused {
             let _ = w.hide();
+            set_accessory_policy(app);
         } else {
             show_main(app);
         }
