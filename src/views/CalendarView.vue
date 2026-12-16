@@ -4,6 +4,7 @@ import { useEntriesStore } from '../stores/entries'
 import { countKindsByDate, monthGrid, type KindCounts } from '../lib/calendar'
 import { dayMark, ensureYearData, holidaysVersion } from '../lib/holidays'
 import { lunarLabel } from '../lib/lunar'
+import { doneIcon } from '../lib/prefs'
 import { pad2, shiftMonth } from '../lib/date'
 import { api } from '../api'
 
@@ -254,7 +255,7 @@ function onCellClick(key: string, inMonth: boolean) {
                 class="crown"
                 title="待办全部完成"
               >
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <svg v-if="doneIcon === 'crown'" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                   <path
                     d="M5.5 16.5L3.8 8l4.7 3.2L12 5.7l3.5 5.5 4.7-3.2-1.7 8.5z"
                     fill="#ffe7a8"
@@ -268,6 +269,8 @@ function onCellClick(key: string, inMonth: boolean) {
                   <circle cx="20.2" cy="7" r="1.1" fill="#d9a23f" />
                   <path d="M5.5 19h13" stroke="#d9a23f" stroke-width="1.5" stroke-linecap="round" />
                 </svg>
+                <span v-else-if="doneIcon === 'hundred'" class="done-emoji">💯</span>
+                <span v-else class="done-emoji">☀️</span>
               </span>
               <span v-if="c.label" class="hname">{{ c.label }}</span>
               <span v-else-if="c.subLabel" class="lunar" :class="{ fest: c.subHighlight }">{{ c.subLabel }}</span>
@@ -493,6 +496,11 @@ function onCellClick(key: string, inMonth: boolean) {
   transform: rotate(18deg);
   pointer-events: none;
   filter: drop-shadow(0 1px 1px rgba(160, 115, 30, 0.22));
+}
+.done-emoji {
+  display: block;
+  font-size: 17px;
+  line-height: 1;
 }
 .cnt.note {
   background: #ffe6cc;

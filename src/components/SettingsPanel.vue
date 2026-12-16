@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { api } from '../api'
+import { doneIcon, setDoneIcon, type DoneIcon } from '../lib/prefs'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
@@ -9,6 +10,11 @@ const FONT_OPTIONS: { value: FontSize; label: string }[] = [
   { value: 'small', label: '小' },
   { value: 'medium', label: '中' },
   { value: 'large', label: '大' },
+]
+const DONE_ICONS: { value: DoneIcon; label: string; preview: string }[] = [
+  { value: 'crown', label: '王冠', preview: '👑' },
+  { value: 'hundred', label: '100 分打勾', preview: '💯' },
+  { value: 'sun', label: '小太阳', preview: '☀️' },
 ]
 const fontSize = ref<FontSize>(
   document.body.dataset.font === 'medium' || document.body.dataset.font === 'large'
@@ -110,6 +116,22 @@ async function importBackup() {
         </div>
       </div>
       <div class="srow">
+        <span>完成图标</span>
+        <div class="seg">
+          <button
+            v-for="opt in DONE_ICONS"
+            :key="opt.value"
+            type="button"
+            class="seg-btn icon-btn"
+            :class="{ active: doneIcon === opt.value }"
+            :title="opt.label"
+            @click="setDoneIcon(opt.value)"
+          >
+            {{ opt.preview }}
+          </button>
+        </div>
+      </div>
+      <div class="srow">
         <span>开机自启</span>
         <button
           type="button"
@@ -201,6 +223,11 @@ h3 {
   color: var(--mint-ink);
   font-weight: 700;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+.icon-btn {
+  padding: 3px 10px;
+  font-size: 14px;
+  line-height: 1.2;
 }
 .switch {
   width: 38px;
