@@ -66,6 +66,45 @@ function openEditNote(e: Entry) {
   editingNote.value = e
   noteModal.value = true
 }
+type GroupKey = 'overdue' | 'todo' | 'done' | 'note'
+const GROUP_COLLAPSED_KEY = 'tw-day-groups-collapsed'
+
+function loadGroupCollapsed(): Record<GroupKey, boolean> {
+  const fallback: Record<GroupKey, boolean> = {
+    overdue: false,
+    todo: false,
+    done: false,
+    note: false,
+  }
+  try {
+    if (typeof localStorage === 'undefined') return fallback
+    const raw = localStorage.getItem(GROUP_COLLAPSED_KEY)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw) as Partial<Record<GroupKey, unknown>>
+    return {
+      overdue: parsed.overdue === true,
+      todo: parsed.todo === true,
+      done: parsed.done === true,
+      note: parsed.note === true,
+    }
+  } catch {
+    return fallback
+  }
+}
+
+const groupCollapsed = ref<Record<GroupKey, boolean>>(loadGroupCollapsed())
+
+function toggleGroup(key: GroupKey) {
+  groupCollapsed.value[key] = !groupCollapsed.value[key]
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(GROUP_COLLAPSED_KEY, JSON.stringify(groupCollapsed.value))
+    }
+  } catch {
+    /* 忽略存储失败 */
+  }
+}
+
 const encourage = ref<string | null>(null)
 let encourageTimer: number | undefined
 let unlistenFocus: UnlistenFn | undefined
@@ -149,73 +188,97 @@ async function toggleDone(e: Entry) {
       @scroll.passive="onPanelScroll"
     >
       <section v-if="displayOverdue.length > 0" class="group overdue">
-        <div class="group-title">逾期待办</div>
-        <div v-for="e in displayOverdue" :key="e.id" class="item">
-          <button
-            type="button"
-            class="chk"
-            :class="{ on: e.done_at !== null }"
-            :aria-label="e.done_at === null ? '完成' : '取消完成'"
-            @click="toggleDone(e)"
-          >
-            <span v-if="e.done_at !== null">✓</span>
-          </button>
-          <button type="button" class="item-body" @click="openEditTodo(e)">
-            <span class="t">{{ e.title }}</span>
-            <span class="tag over">{{ overdueSourceLabel(e.date, store.today, e.time) }}</span>
-            <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
-              🔔 {{ reminderLabel(e.reminder_at, e.date) }}
-            </span>
-          </button>
+        <button type="button" class="group-title group-toggle" @click="toggleGroup('overdue')">
+          <span class="g-arrow" :class="{ collapsed: groupCollapsed.overdue }">▾</span>
+          逾期待办
+          <span class="g-count">{{ displayOverdue.length }}</span>
+        </button>
+        <div v-show="!groupCollapsed.overdue">
+          <div v-for="e in displayOverdue" :key="e.id" class="item">
+            <button
+              type="button"
+              class="chk"
+              :class="{ on: e.done_at !== null }"
+              :aria-label="e.done_at === null ? '完成' : '取消完成'"
+              @click="toggleDone(e)"
+            >
+              <span v-if="e.done_at !== null">✓</span>
+            </button>
+            <button type="button" class="item-body" @click="openEditTodo(e)">
+              <span class="t">{{ e.title }}</span>
+              <span class="tag over">{{ overdueSourceLabel(e.date, store.today, e.time) }}</span>
+              <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
+                🔔 {{ reminderLabel(e.reminder_at, e.date) }}
+              </span>
+            </button>
+          </div>
         </div>
       </section>
 
-      <section class="group">
-        <div v-if="pendingTodos.length > 0" class="group-title">待办</div>
-        <div v-for="e in pendingTodos" :key="e.id" class="item">
-          <button
-            type="button"
-            class="chk"
-            :class="{ on: e.done_at !== null }"
-            aria-label="完成"
-            @click="toggleDone(e)"
-          >
-            <span v-if="e.done_at !== null">✓</span>
-          </button>
-          <button type="button" class="item-body" @click="openEditTodo(e)">
-            <span class="t">{{ e.title }}</span>
-            <span v-if="e.time" class="tag">{{ e.time }}</span>
-            <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
-              🔔 {{ reminderLabel(e.reminder_at, e.date) }}
-            </span>
-          </button>
+      <section v-if="pendingTodos.length > 0" class="group">
+        <button type="button" class="group-title group-toggle" @click="toggleGroup('todo')">
+          <span class="g-arrow" :class="{ collapsed: groupCollapsed.todo }">▾</span>
+          待办
+          <span class="g-count">{{ pendingTodos.length }}</span>
+        </button>
+        <div v-show="!groupCollapsed.todo">
+          <div v-for="e in pendingTodos" :key="e.id" class="item">
+            <button
+              type="button"
+              class="chk"
+              :class="{ on: e.done_at !== null }"
+              aria-label="完成"
+              @click="toggleDone(e)"
+            >
+              <span v-if="e.done_at !== null">✓</span>
+            </button>
+            <button type="button" class="item-body" @click="openEditTodo(e)">
+              <span class="t">{{ e.title }}</span>
+              <span v-if="e.time" class="tag">{{ e.time }}</span>
+              <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
+                🔔 {{ reminderLabel(e.reminder_at, e.date) }}
+              </span>
+            </button>
+          </div>
         </div>
       </section>
 
       <section v-if="doneTodos.length > 0" class="group">
-        <div class="group-title">已完成</div>
-        <div v-for="e in doneTodos" :key="e.id" class="item done">
-          <button type="button" class="chk on" aria-label="取消完成" @click="toggleDone(e)">✓</button>
-          <button type="button" class="item-body" @click="openEditTodo(e)">
-            <span class="t">{{ e.title }}</span>
-            <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
-              🔔 {{ reminderLabel(e.reminder_at, e.date) }}
-            </span>
-          </button>
+        <button type="button" class="group-title group-toggle" @click="toggleGroup('done')">
+          <span class="g-arrow" :class="{ collapsed: groupCollapsed.done }">▾</span>
+          已完成
+          <span class="g-count">{{ doneTodos.length }}</span>
+        </button>
+        <div v-show="!groupCollapsed.done">
+          <div v-for="e in doneTodos" :key="e.id" class="item done">
+            <button type="button" class="chk on" aria-label="取消完成" @click="toggleDone(e)">✓</button>
+            <button type="button" class="item-body" @click="openEditTodo(e)">
+              <span class="t">{{ e.title }}</span>
+              <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
+                🔔 {{ reminderLabel(e.reminder_at, e.date) }}
+              </span>
+            </button>
+          </div>
         </div>
       </section>
 
       <section v-if="notes.length > 0" class="group">
-        <div class="group-title">备注</div>
-        <button
-          v-for="e in notes"
-          :key="e.id"
-          type="button"
-          class="note"
-          @click="openEditNote(e)"
-        >
-          {{ e.content }}
+        <button type="button" class="group-title group-toggle" @click="toggleGroup('note')">
+          <span class="g-arrow" :class="{ collapsed: groupCollapsed.note }">▾</span>
+          备注
+          <span class="g-count">{{ notes.length }}</span>
         </button>
+        <div v-show="!groupCollapsed.note">
+          <button
+            v-for="e in notes"
+            :key="e.id"
+            type="button"
+            class="note"
+            @click="openEditNote(e)"
+          >
+            {{ e.content }}
+          </button>
+        </div>
       </section>
 
       <p v-if="store.dayEntries.length === 0 && displayOverdue.length === 0" class="empty">
@@ -347,6 +410,30 @@ async function toggleDone(e: Entry) {
   font-size: var(--fs-tiny);
   color: var(--muted);
   margin: 4px 0 2px;
+}
+.group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+.group-toggle:hover {
+  color: var(--ink);
+}
+.g-arrow {
+  display: inline-block;
+  font-size: 10px;
+  transition: transform 0.15s;
+}
+.g-arrow.collapsed {
+  transform: rotate(-90deg);
+}
+.g-count {
+  color: #b8b2a5;
 }
 .item {
   display: flex;
