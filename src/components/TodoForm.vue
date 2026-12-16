@@ -26,9 +26,14 @@ function toLocalParts(ms: number): { date: string; time: string } {
   }
 }
 
+function currentTime(): string {
+  const now = new Date()
+  return `${pad2(now.getHours())}:${pad2(now.getMinutes())}`
+}
+
 const title = ref(props.entry?.title ?? '')
 const date = ref(props.entry?.date ?? props.date)
-const time = ref<string | null>(props.entry?.time ?? null)
+const time = ref<string | null>(props.entry ? (props.entry.time ?? null) : currentTime())
 
 const reminderOn = ref(props.entry ? props.entry.reminder_at !== null : false)
 const initialReminder = props.entry?.reminder_at != null
@@ -44,7 +49,7 @@ function toggleReminder() {
   reminderOn.value = turningOn
   if (turningOn) {
     reminderDate.value = date.value
-    reminderTime.value = time.value ?? '09:00'
+    reminderTime.value = time.value ?? currentTime()
   }
 }
 
