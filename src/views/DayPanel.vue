@@ -108,7 +108,7 @@ async function toggleDone(e: Entry) {
       </h3>
       <span class="head-right">
         <span class="hint">{{ store.selectedDate === store.today ? '今天' : '已选' }}</span>
-        <button type="button" class="collapse-btn" title="收起备忘录" @click="emit('collapse')">
+        <button type="button" class="collapse-btn" title="收起小本本" @click="emit('collapse')">
           ›
         </button>
       </span>

@@ -171,10 +171,10 @@ onUnmounted(() => {
         v-if="panelCollapsed"
         type="button"
         class="panel-tab"
-        title="展开备忘录"
+        title="展开小本本"
         @click="togglePanel"
       >
-        <span class="tab-arrow">‹</span><span>备忘录</span>
+        <span class="tab-arrow">‹</span><span>小本本</span>
       </button>
     </main>
 
