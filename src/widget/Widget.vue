@@ -15,8 +15,12 @@ let timer: number | undefined
 async function load() {
   today.value = todayStr()
   const day = await api.entries.listByDate(today.value)
-  todayTodos.value = day.filter((e) => e.kind === 'todo' && e.done_at === null)
-  overdue.value = await api.entries.listOverdue(today.value, nowTimeStr())
+  const overdueList = await api.entries.listOverdue(today.value, nowTimeStr())
+  const overdueIds = new Set(overdueList.map((e) => e.id))
+  todayTodos.value = day.filter(
+    (e) => e.kind === 'todo' && e.done_at === null && !overdueIds.has(e.id),
+  )
+  overdue.value = overdueList
 }
 
 onMounted(async () => {

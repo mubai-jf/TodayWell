@@ -32,8 +32,18 @@ const holidayTag = computed(() => {
   return null
 })
 
+const displayOverdue = computed<Entry[]>(() => {
+  if (store.selectedDate === store.today) return store.overdueTodos
+  if (store.selectedDate < store.today) {
+    return store.dayEntries.filter((e) => e.kind === 'todo' && e.done_at === null)
+  }
+  return []
+})
+const overdueIds = computed(() => new Set(displayOverdue.value.map((e) => e.id)))
 const pendingTodos = computed(() =>
-  store.dayEntries.filter((e) => e.kind === 'todo' && e.done_at === null),
+  store.dayEntries.filter(
+    (e) => e.kind === 'todo' && e.done_at === null && !overdueIds.value.has(e.id),
+  ),
 )
 const doneTodos = computed(() =>
   store.dayEntries.filter((e) => e.kind === 'todo' && e.done_at !== null),
@@ -138,9 +148,9 @@ async function toggleDone(e: Entry) {
       :class="{ scrolling: scrollingPanel }"
       @scroll.passive="onPanelScroll"
     >
-      <section v-if="store.selectedDate === store.today && store.overdueTodos.length > 0" class="group overdue">
+      <section v-if="displayOverdue.length > 0" class="group overdue">
         <div class="group-title">逾期待办</div>
-        <div v-for="e in store.overdueTodos" :key="e.id" class="item">
+        <div v-for="e in displayOverdue" :key="e.id" class="item">
           <button
             type="button"
             class="chk"
@@ -208,7 +218,7 @@ async function toggleDone(e: Entry) {
         </button>
       </section>
 
-      <p v-if="store.dayEntries.length === 0 && store.overdueTodos.length === 0" class="empty">
+      <p v-if="store.dayEntries.length === 0 && displayOverdue.length === 0" class="empty">
         今天还没有记录，点「＋」记下第一条吧
       </p>
     </div>
