@@ -306,6 +306,7 @@ async function importBackup() {
         快捷键：⌘/Ctrl+Shift+Space 显示/隐藏主界面 · ⌘/Ctrl+Alt+T 快速新建待办 · ⌘/Ctrl+Alt+N 快速新建备注（mac 上 ⌘ 即 Command，Alt 即 Option）
       </p>
       <p class="version">今日事 TodayWell v{{ appVersion }}</p>
+      <p class="author">作者：mubai-jf</p>
       <div class="btnrow">
         <button type="button" class="pill ghost" @click="emit('close')">关闭</button>
       </div>
@@ -528,6 +529,13 @@ h3 {
   line-height: 1.7;
   color: #b3ac9d;
   text-align: center;
+}
+.author {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #c0baad;
+  text-align: center;
+  letter-spacing: 0.5px;
 }
 .switch {
   width: 38px;
