@@ -249,17 +249,17 @@ function onCellClick(key: string, inMonth: boolean) {
               @click="onCellClick(c.key, c.inMonth)"
             >
               <span class="dnum">{{ c.day }}</span>
+              <span
+                v-if="c.todos > 0 && c.todoDone === c.todos"
+                class="crown"
+                title="待办全部完成"
+              >👑</span>
               <span v-if="c.label" class="hname">{{ c.label }}</span>
               <span v-else-if="c.subLabel" class="lunar" :class="{ fest: c.subHighlight }">{{ c.subLabel }}</span>
-              <span v-if="c.todos > 0 || c.notes > 0" class="dots">
-                <template v-if="c.todos > 0">
+              <span v-if="c.todos > c.todoDone || c.notes > 0" class="dots">
+                <template v-if="c.todos > c.todoDone">
                   <span
-                    v-if="c.todoDone === c.todos"
-                    class="cnt todo done"
-                    title="待办全部完成"
-                  >✓</span>
-                  <span
-                    v-else-if="c.todoDone > 0"
+                    v-if="c.todoDone > 0"
                     class="cnt todo frac"
                     :title="`待办已完成 ${c.todoDone}/${c.todos}`"
                   >{{ c.todoDone }}/{{ c.todos }}</span>
@@ -469,6 +469,16 @@ function onCellClick(key: string, inMonth: boolean) {
   color: #86a85c;
   border-color: #d6e5be;
   font-size: 11px;
+}
+.crown {
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  font-size: 17px;
+  line-height: 1;
+  transform: rotate(20deg);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(150, 110, 20, 0.25));
 }
 .cnt.note {
   background: #ffe6cc;
