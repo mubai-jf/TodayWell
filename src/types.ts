@@ -72,3 +72,11 @@ export interface AccountState {
   phone: string | null
   sync_enabled: boolean
 }
+
+export interface TraySummary {
+  todo_done: number
+  todo_total: number
+  note_total: number
+  widget_visible: boolean
+  autostart: boolean
+}

@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import App from './App.vue'
 import Widget from './widget/Widget.vue'
+import TrayMenu from './tray/TrayMenu.vue'
 import './styles/theme.css'
 
 if (navigator.userAgent.includes('Mac')) {
@@ -14,10 +15,10 @@ document.body.dataset.font =
   savedFont === 'medium' || savedFont === 'large' ? savedFont : 'small'
 
 const label = getCurrentWebviewWindow().label
-if (label === 'widget') {
+if (label === 'widget' || label === 'tray-menu') {
   document.body.classList.add('is-widget')
 }
 
-createApp(label === 'widget' ? Widget : App)
-  .use(createPinia())
-  .mount('#app')
+const RootComponent = label === 'widget' ? Widget : label === 'tray-menu' ? TrayMenu : App
+
+createApp(RootComponent).use(createPinia()).mount('#app')

@@ -8,6 +8,7 @@ import type {
   Title,
   ImportResult,
   AccountState,
+  TraySummary,
 } from './types'
 
 export interface BackupExportResult {
@@ -95,6 +96,10 @@ export const api = {
   reminders: {
     onFired: (cb: (p: ReminderFiredPayload) => void): Promise<UnlistenFn> =>
       listen<ReminderFiredPayload>('reminder:fired', (e) => cb(e.payload)),
+  },
+  tray: {
+    summary: () => invoke<TraySummary>('tray_summary'),
+    action: (action: string) => invoke<null>('tray_action', { action }),
   },
   app: {
     onFocusEntry: (cb: (p: FocusEntryPayload) => void): Promise<UnlistenFn> =>

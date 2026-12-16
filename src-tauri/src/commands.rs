@@ -4,7 +4,7 @@ use rusqlite::Connection;
 use serde_json::Value;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 pub struct AppState {
     pub db: Mutex<Connection>,
@@ -312,3 +312,57 @@ pub fn sync_set_enabled(
 }
 
 
+
+
+#[tauri::command]
+pub fn tray_summary(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let (done, total, notes, widget_visible) = {
+        let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+        let (d, t, n) = entries::today_stats(&conn, &today)?;
+        let wv = settings::get_bool(&conn, "widget_visible", false)?;
+        (d, t, n, wv)
+    };
+    let autostart_enabled = crate::autostart::is_enabled(&app);
+    Ok(serde_json::json!({
+        "todo_done": done,
+        "todo_total": total,
+        "note_total": notes,
+        "widget_visible": widget_visible,
+        "autostart": autostart_enabled
+    }))
+}
+
+#[tauri::command]
+pub fn tray_action(app: AppHandle, action: String) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("tray-menu") {
+        let _ = w.hide();
+    }
+    match action.as_str() {
+        "open_todo" | "open_note" => crate::tray::show_main(&app),
+        "quick_add" => {
+            crate::tray::show_main(&app);
+            let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+            let _ = app.emit(
+                "app:focus-entry",
+                serde_json::json!({ "date": today, "kind": "todo" }),
+            );
+        }
+        "toggle_main" => crate::tray::toggle_main(&app),
+        "toggle_widget" => {
+            crate::widget::toggle(&app);
+        }
+        "toggle_autostart" => {
+            let next = !crate::autostart::is_enabled(&app);
+            crate::autostart::set_enabled(&app, next)?;
+        }
+        "quit" => {
+            app.state::<crate::tray::AppLifecycle>()
+                .quitting
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+            app.exit(0);
+        }
+        _ => {}
+    }
+    Ok(())
+}

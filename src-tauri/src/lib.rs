@@ -94,6 +94,8 @@ pub fn run() {
             commands::account_login,
             commands::account_logout,
             commands::sync_set_enabled,
+            commands::tray_summary,
+            commands::tray_action,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
