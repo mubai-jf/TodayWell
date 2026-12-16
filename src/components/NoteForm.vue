@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import type { Entry } from '../types'
 import { useEntriesStore } from '../stores/entries'
 
@@ -12,6 +12,11 @@ const store = useEntriesStore()
 
 const content = ref(props.entry?.content ?? '')
 const error = ref('')
+const contentEl = ref<HTMLTextAreaElement | null>(null)
+
+onMounted(() => {
+  contentEl.value?.focus()
+})
 
 async function save() {
   const text = content.value
@@ -53,11 +58,11 @@ async function remove() {
           <span class="char-count">{{ content.length }}/2000</span>
         </span>
         <textarea
+          ref="contentEl"
           v-model="content"
           class="input textarea"
           maxlength="2000"
           placeholder="记一点随想…"
-          autofocus
         ></textarea>
       </label>
       <p v-if="error" class="error">{{ error }}</p>

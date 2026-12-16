@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { Entry, EntryPatch } from '../types'
 import { useEntriesStore } from '../stores/entries'
 import { pad2 } from '../lib/date'
@@ -44,6 +44,11 @@ const reminderTime = ref(initialReminder.time)
 
 const error = ref('')
 const reminderTouched = ref(false)
+const titleEl = ref<HTMLTextAreaElement | null>(null)
+
+onMounted(() => {
+  titleEl.value?.focus()
+})
 
 const doneAtLabel = computed(() => {
   const ms = props.entry?.done_at
@@ -138,11 +143,11 @@ async function remove() {
           <span class="char-count">{{ title.length }}/200</span>
         </span>
         <textarea
+          ref="titleEl"
           v-model="title"
           class="input title-area"
           maxlength="200"
           placeholder="要做什么？"
-          autofocus
         ></textarea>
       </label>
       <div class="row2">
