@@ -62,6 +62,7 @@ pub fn run() {
                     }
                 });
             }
+            autostart::refresh_if_enabled(app.handle());
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             tray::setup_tray(app.handle())?;
