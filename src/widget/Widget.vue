@@ -12,6 +12,16 @@ const dayEntries = ref<Entry[]>([])
 const overdue = ref<Entry[]>([])
 let unlisten: UnlistenFn | undefined
 let timer: number | undefined
+const scrollingList = ref(false)
+let scrollHideTimer: number | undefined
+
+function onListScroll() {
+  scrollingList.value = true
+  if (scrollHideTimer !== undefined) window.clearTimeout(scrollHideTimer)
+  scrollHideTimer = window.setTimeout(() => {
+    scrollingList.value = false
+  }, 700)
+}
 
 async function load() {
   today.value = todayStr()
@@ -91,6 +101,7 @@ onMounted(async () => {
 onUnmounted(() => {
   unlisten?.()
   if (timer !== undefined) window.clearInterval(timer)
+  if (scrollHideTimer !== undefined) window.clearTimeout(scrollHideTimer)
 })
 
 const dateLabel = computed(() => {
@@ -121,7 +132,11 @@ function startResize(e: PointerEvent) {
       <b @click="open()">今日事</b>
       <span data-tauri-drag-region>{{ dateLabel }}</span>
     </div>
-    <div class="list" data-tauri-drag-region>
+    <div
+      class="list"
+      :class="{ scrolling: scrollingList }"
+      @scroll.passive="onListScroll"
+    >
       <section v-if="overdue.length > 0" class="group">
         <button type="button" class="ghead" @click="toggleGroup('overdue')">
           <span class="arr" :class="{ c: collapsed.overdue }">▾</span>
@@ -266,11 +281,26 @@ function startResize(e: PointerEvent) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 2px;
-  scrollbar-width: none;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.list.scrolling {
+  scrollbar-color: rgba(150, 140, 120, 0.45) transparent;
 }
 .list::-webkit-scrollbar {
-  display: none;
+  width: 6px;
+}
+.list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.list::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 99px;
+}
+.list.scrolling::-webkit-scrollbar-thumb {
+  background: rgba(150, 140, 120, 0.45);
 }
 .group {
   margin-top: 4px;
