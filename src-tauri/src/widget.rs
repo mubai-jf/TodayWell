@@ -69,6 +69,7 @@ fn ensure_window(app: &AppHandle) -> Result<WebviewWindow, String> {
         .shadow(false)
         .position(x, y)
         .visible(false)
+        .accept_first_mouse(true)
         .build()
         .map_err(|e| e.to_string())?;
 
