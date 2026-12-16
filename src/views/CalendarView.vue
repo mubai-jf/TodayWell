@@ -261,7 +261,7 @@ function onCellClick(key: string, inMonth: boolean) {
       <span><i class="lg lg-work"></i>调休补班</span>
       <span><i class="lg lg-week"></i>周末</span>
       <span><i class="lg lg-today"></i>今天</span>
-      <span class="src">2026 年节假日数据来自国务院办公厅通知</span>
+      <span class="src">节假日数据来自国务院办公厅通知</span>
     </div>
   </div>
 </template>
