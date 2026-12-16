@@ -253,6 +253,7 @@ function onCellClick(key: string, inMonth: boolean) {
               <span
                 v-if="c.todos > 0 && c.todoDone === c.todos"
                 class="crown"
+                :class="{ emoji: doneIcon !== 'crown' }"
                 title="待办全部完成"
               >
                 <svg v-if="doneIcon === 'crown'" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -501,9 +502,13 @@ function onCellClick(key: string, inMonth: boolean) {
   pointer-events: none;
   filter: drop-shadow(0 1px 1px rgba(160, 115, 30, 0.22));
 }
+.crown.emoji {
+  right: 7px;
+  top: 5px;
+}
 .done-emoji {
   display: block;
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1;
 }
 .cnt.note {
