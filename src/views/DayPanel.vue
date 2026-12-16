@@ -5,7 +5,7 @@ import type { Entry } from '../types'
 import { api } from '../api'
 import { useEntriesStore } from '../stores/entries'
 import { dayMark, isRestDay } from '../lib/holidays'
-import { overdueSourceLabel } from '../lib/todos'
+import { overdueSourceLabel, reminderLabel } from '../lib/todos'
 import { randomEncourage, restDayEncourage } from '../lib/quotes'
 import TodoForm from '../components/TodoForm.vue'
 import NoteForm from '../components/NoteForm.vue'
@@ -145,6 +145,9 @@ async function toggleDone(e: Entry) {
           <button type="button" class="item-body" @click="openEditTodo(e)">
             <span class="t">{{ e.title }}</span>
             <span class="tag over">{{ overdueSourceLabel(e.date, store.today) }}</span>
+            <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
+              🔔 {{ reminderLabel(e.reminder_at, e.date) }}
+            </span>
           </button>
         </div>
       </section>
@@ -164,7 +167,9 @@ async function toggleDone(e: Entry) {
           <button type="button" class="item-body" @click="openEditTodo(e)">
             <span class="t">{{ e.title }}</span>
             <span v-if="e.time" class="tag">{{ e.time }}</span>
-            <span v-if="e.reminder_at !== null" class="bell" title="到点提醒">🔔</span>
+            <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
+              🔔 {{ reminderLabel(e.reminder_at, e.date) }}
+            </span>
           </button>
         </div>
       </section>
@@ -175,6 +180,9 @@ async function toggleDone(e: Entry) {
           <button type="button" class="chk on" aria-label="取消完成" @click="toggleDone(e)">✓</button>
           <button type="button" class="item-body" @click="openEditTodo(e)">
             <span class="t">{{ e.title }}</span>
+            <span v-if="e.reminder_at !== null" class="remind-tag" title="到点提醒">
+              🔔 {{ reminderLabel(e.reminder_at, e.date) }}
+            </span>
           </button>
         </div>
       </section>
@@ -375,6 +383,18 @@ async function toggleDone(e: Entry) {
   font-size: 12px;
   color: #cdb98a;
   margin-left: 4px;
+}
+.remind-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-tiny);
+  color: #a8732a;
+  background: #fff3dd;
+  border-radius: 99px;
+  padding: 1px 7px;
+  margin-left: 4px;
+  white-space: nowrap;
 }
 .note {
   display: block;

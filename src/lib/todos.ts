@@ -31,3 +31,22 @@ export function pendingOverdue(overdue: Entry[], today: string): Entry[] {
 export function isDone(e: Entry): boolean {
   return e.done_at !== null
 }
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : String(n)
+}
+
+export function reminderLabel(
+  reminderAt: number,
+  dueDate: string,
+  now: Date = new Date(),
+): string {
+  const d = new Date(reminderAt)
+  const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+  const dateStr = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+  if (dateStr === dueDate) return hm
+  if (d.getFullYear() === now.getFullYear()) {
+    return `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`
+  }
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${hm}`
+}

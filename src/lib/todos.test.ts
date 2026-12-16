@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDone, overdueSourceLabel, pendingOverdue } from './todos'
+import { isDone, overdueSourceLabel, pendingOverdue, reminderLabel } from './todos'
 import type { Entry } from '../types'
 
 function entry(partial: Partial<Entry>): Entry {
@@ -52,5 +52,24 @@ describe('pendingOverdue and isDone', () => {
   it('isDone reflects done_at', () => {
     expect(isDone(entry({}))).toBe(false)
     expect(isDone(entry({ done_at: 123 }))).toBe(true)
+  })
+})
+
+describe('reminderLabel', () => {
+  const now = new Date(2026, 11, 16, 12, 0)
+
+  it('shows only time when reminder is on due date', () => {
+    const ms = new Date(2026, 11, 16, 9, 5).getTime()
+    expect(reminderLabel(ms, '2026-12-16', now)).toBe('09:05')
+  })
+
+  it('shows month-day time when on another day of same year', () => {
+    const ms = new Date(2026, 11, 18, 8, 30).getTime()
+    expect(reminderLabel(ms, '2026-12-16', now)).toBe('12月18日 08:30')
+  })
+
+  it('shows full date for another year', () => {
+    const ms = new Date(2027, 0, 2, 7, 0).getTime()
+    expect(reminderLabel(ms, '2026-12-16', now)).toBe('2027年1月2日 07:00')
   })
 })
