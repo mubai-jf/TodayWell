@@ -413,17 +413,20 @@ async function toggleDone(e: Entry) {
   white-space: nowrap;
 }
 .encourage-pop {
-  position: absolute;
-  right: 22px;
-  bottom: 56px;
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 999px;
-  padding: 6px 12px;
-  font-size: var(--fs-tiny);
+  padding: 8px 18px;
+  font-size: var(--fs-small);
   color: var(--mint-ink);
   box-shadow: var(--shadow);
   pointer-events: none;
+  white-space: nowrap;
 }
 .pop-enter-active,
 .pop-leave-active {
@@ -432,7 +435,7 @@ async function toggleDone(e: Entry) {
 .pop-enter-from,
 .pop-leave-to {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translate(-50%, -8px);
 }
 .day-panel {
   position: relative;
