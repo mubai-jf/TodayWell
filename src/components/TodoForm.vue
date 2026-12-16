@@ -131,8 +131,8 @@ async function remove() {
         </div>
       </div>
       <div class="field">
-        <span>到点提醒</span>
-        <div class="rem-row">
+        <div class="field-head">
+          <span>到点提醒</span>
           <button
             type="button"
             class="switch"
@@ -141,11 +141,16 @@ async function remove() {
             :aria-checked="reminderOn"
             @click="toggleReminder"
           ></button>
-          <template v-if="reminderOn">
-            <div class="rem-date"><DatePickerField v-model="reminderDate" /></div>
-            <div class="rem-time"><TimePickerField v-model="reminderTime" /></div>
-          </template>
-          <span v-else class="muted">关闭</span>
+        </div>
+        <div v-if="reminderOn" class="row2 rem-row2">
+          <div class="field inner-field">
+            <span>提醒日期</span>
+            <DatePickerField v-model="reminderDate" />
+          </div>
+          <div class="field inner-field">
+            <span>提醒时间</span>
+            <TimePickerField v-model="reminderTime" />
+          </div>
         </div>
       </div>
       <p v-if="error" class="error">{{ error }}</p>
@@ -215,17 +220,26 @@ h3 {
   flex: 1;
   min-width: 0;
 }
-.rem-row {
+.field-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 4px;
 }
-.rem-date {
-  width: 136px;
+.field-head > span {
+  font-size: 12px;
+  color: var(--muted);
 }
-.rem-time {
-  width: 86px;
+.rem-row2 {
+  margin-top: 4px;
+}
+.inner-field {
+  margin-bottom: 0;
+}
+.inner-field > span {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 3px;
 }
 .switch {
   width: 38px;
