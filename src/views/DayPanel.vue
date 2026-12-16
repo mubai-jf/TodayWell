@@ -224,14 +224,14 @@ async function toggleDone(e: Entry) {
   flex: none;
 }
 .panel-head h3 {
-  font-size: 15px;
+  font-size: var(--fs-heading);
   margin: 0;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .hint {
-  font-size: 12px;
+  font-size: var(--fs-tiny);
   color: var(--muted);
 }
 .head-right {
@@ -258,7 +258,7 @@ async function toggleDone(e: Entry) {
 }
 .tag {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--fs-tiny);
   border-radius: 99px;
   padding: 1px 7px;
   background: var(--butter);
@@ -283,7 +283,7 @@ async function toggleDone(e: Entry) {
   margin-top: 8px;
 }
 .group-title {
-  font-size: 11px;
+  font-size: var(--fs-tiny);
   color: var(--muted);
   margin: 4px 0 2px;
 }
@@ -322,7 +322,7 @@ async function toggleDone(e: Entry) {
   background: transparent;
   text-align: left;
   padding: 0;
-  font-size: 14px;
+  font-size: var(--fs-body);
   color: inherit;
   display: flex;
   align-items: center;
@@ -349,7 +349,7 @@ async function toggleDone(e: Entry) {
   border: 1px solid #f2ece0;
   border-radius: 12px;
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   line-height: 1.7;
   color: #6e6b62;
   white-space: pre-wrap;
@@ -359,7 +359,7 @@ async function toggleDone(e: Entry) {
 }
 .empty {
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--fs-tiny);
   text-align: center;
   padding: 28px 0;
 }
@@ -373,7 +373,7 @@ async function toggleDone(e: Entry) {
 }
 .panel-actions .pill {
   padding: 7px 14px;
-  font-size: 13px;
+  font-size: var(--fs-small);
 }
 .encourage-pop {
   position: absolute;
@@ -383,7 +383,7 @@ async function toggleDone(e: Entry) {
   border: 1px solid var(--line);
   border-radius: 999px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--fs-tiny);
   color: var(--mint-ink);
   box-shadow: var(--shadow);
   pointer-events: none;

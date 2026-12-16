@@ -20,6 +20,39 @@
   --shadow: 0 10px 30px rgba(120, 100, 60, 0.08);
 }
 
+:root {
+  --fs-cal-day: 16px;
+  --fs-cal-sub: 12px;
+  --fs-cal-wk: 13px;
+  --fs-body: 14px;
+  --fs-small: 13px;
+  --fs-tiny: 12px;
+  --fs-title: 18px;
+  --fs-heading: 16px;
+}
+
+body[data-font='small'] {
+  --fs-cal-day: 14px;
+  --fs-cal-sub: 11px;
+  --fs-cal-wk: 12px;
+  --fs-body: 13px;
+  --fs-small: 12px;
+  --fs-tiny: 11px;
+  --fs-title: 16px;
+  --fs-heading: 15px;
+}
+
+body[data-font='large'] {
+  --fs-cal-day: 18px;
+  --fs-cal-sub: 13px;
+  --fs-cal-wk: 15px;
+  --fs-body: 16px;
+  --fs-small: 14px;
+  --fs-tiny: 13px;
+  --fs-title: 20px;
+  --fs-heading: 18px;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -80,7 +113,7 @@ button {
 }
 
 .month-title {
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -123,7 +156,7 @@ button {
 .pill {
   border-radius: 999px;
   padding: 5px 12px;
-  font-size: 12px;
+  font-size: var(--fs-tiny);
   background: var(--butter);
   color: var(--butter-ink);
   border: none;
@@ -172,7 +205,7 @@ button {
   flex: none;
   padding: 6px 24px 12px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: #b3ac9d;
   letter-spacing: 1px;
 }

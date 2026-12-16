@@ -300,7 +300,7 @@ function onCellClick(key: string, inMonth: boolean) {
   gap: 6px;
 }
 .wk {
-  font-size: 13px;
+  font-size: var(--fs-cal-wk);
   color: #8f8c82;
   font-weight: 600;
   text-align: center;
@@ -319,7 +319,7 @@ function onCellClick(key: string, inMonth: boolean) {
   align-items: flex-start;
   justify-content: flex-start;
   padding: 7px 9px;
-  font-size: 16px;
+  font-size: var(--fs-cal-day);
   font-weight: 500;
   background: #fff;
   border: 1px solid transparent;
@@ -372,7 +372,7 @@ function onCellClick(key: string, inMonth: boolean) {
   position: absolute;
   left: 9px;
   bottom: 6px;
-  font-size: 12px;
+  font-size: var(--fs-cal-sub);
   font-weight: 600;
   color: #d97a7a;
 }
@@ -383,7 +383,7 @@ function onCellClick(key: string, inMonth: boolean) {
   position: absolute;
   left: 9px;
   bottom: 6px;
-  font-size: 12px;
+  font-size: var(--fs-cal-sub);
   color: #8f897c;
   font-weight: 500;
   max-width: calc(100% - 18px);
@@ -417,7 +417,7 @@ function onCellClick(key: string, inMonth: boolean) {
   background: var(--mint-deep);
 }
 .cnt {
-  font-size: 11px;
+  font-size: var(--fs-tiny);
   background: #fff;
   color: var(--mint-ink);
   border-radius: 99px;
@@ -430,7 +430,7 @@ function onCellClick(key: string, inMonth: boolean) {
   display: flex;
   align-items: center;
   gap: 16px;
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 500;
   color: #8f8c82;
   margin-top: 8px;

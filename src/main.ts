@@ -9,6 +9,10 @@ if (navigator.userAgent.includes('Mac')) {
   document.body.classList.add('is-mac')
 }
 
+const savedFont = localStorage.getItem('tw-font-size')
+document.body.dataset.font =
+  savedFont === 'small' || savedFont === 'large' ? savedFont : 'medium'
+
 const label = getCurrentWebviewWindow().label
 if (label === 'widget') {
   document.body.classList.add('is-widget')

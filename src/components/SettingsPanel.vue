@@ -4,6 +4,28 @@ import { api } from '../api'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
+type FontSize = 'small' | 'medium' | 'large'
+const FONT_OPTIONS: { value: FontSize; label: string }[] = [
+  { value: 'small', label: '小' },
+  { value: 'medium', label: '中' },
+  { value: 'large', label: '大' },
+]
+const fontSize = ref<FontSize>(
+  document.body.dataset.font === 'small' || document.body.dataset.font === 'large'
+    ? document.body.dataset.font
+    : 'medium',
+)
+
+function setFontSize(size: FontSize) {
+  fontSize.value = size
+  document.body.dataset.font = size
+  try {
+    localStorage.setItem('tw-font-size', size)
+  } catch {
+    /* 忽略存储失败 */
+  }
+}
+
 const autostart = ref(false)
 const widgetVisible = ref(false)
 const message = ref('')
@@ -73,6 +95,21 @@ async function importBackup() {
     <div class="settings-card">
       <h3>设置</h3>
       <div class="srow">
+        <span>字体大小</span>
+        <div class="seg">
+          <button
+            v-for="opt in FONT_OPTIONS"
+            :key="opt.value"
+            type="button"
+            class="seg-btn"
+            :class="{ active: fontSize === opt.value }"
+            @click="setFontSize(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+      <div class="srow">
         <span>开机自启</span>
         <button
           type="button"
@@ -141,6 +178,29 @@ h3 {
 }
 .srow:last-of-type {
   border-bottom: none;
+}
+.seg {
+  display: flex;
+  gap: 3px;
+  background: #f5f0e4;
+  border-radius: 99px;
+  padding: 3px;
+}
+.seg-btn {
+  border: none;
+  background: transparent;
+  border-radius: 99px;
+  padding: 3px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  color: #8d8a80;
+  cursor: pointer;
+}
+.seg-btn.active {
+  background: #fff;
+  color: var(--mint-ink);
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
 .switch {
   width: 38px;

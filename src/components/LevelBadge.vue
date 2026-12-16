@@ -46,7 +46,7 @@ const ratio = computed(() => `${Math.round(store.progress * 100)}%`)
   color: #3e8c68;
 }
 .lvl-name {
-  font-size: 13px;
+  font-size: var(--fs-small);
   font-weight: 600;
 }
 .lvl-bar {

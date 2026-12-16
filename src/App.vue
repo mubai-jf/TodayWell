@@ -249,7 +249,7 @@ onUnmounted(() => {
 }
 .picker-btn {
   font: inherit;
-  font-size: 18px;
+  font-size: var(--fs-title);
   font-weight: 700;
   color: var(--ink);
   background: transparent;
@@ -331,7 +331,7 @@ onUnmounted(() => {
   border-radius: 8px;
   padding: 7px 0;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-small);
   color: var(--ink);
   cursor: pointer;
 }
