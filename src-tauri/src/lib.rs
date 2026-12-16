@@ -62,7 +62,15 @@ pub fn run() {
                     }
                 });
             }
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             tray::setup_tray(app.handle())?;
+            app.on_menu_event(|app, event| {
+                let id = event.id().as_ref().to_string();
+                if let Some(action) = id.strip_prefix("tray:") {
+                    let _ = commands::tray_action(app.clone(), action.to_string());
+                }
+            });
             if let Err(e) = shortcuts::register_shortcuts(app.handle()) {
                 eprintln!("register global shortcuts failed: {e}");
             }

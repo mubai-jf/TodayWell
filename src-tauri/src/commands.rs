@@ -252,6 +252,7 @@ pub fn profile_set_title(
 #[tauri::command]
 pub fn widget_set_visible(app: AppHandle, visible: bool) -> Result<(), String> {
     crate::widget::set_visible(&app, visible);
+    crate::tray::refresh_tray(&app);
     Ok(())
 }
 
@@ -351,10 +352,12 @@ pub fn tray_action(app: AppHandle, action: String) -> Result<(), String> {
         "toggle_main" => crate::tray::toggle_main(&app),
         "toggle_widget" => {
             crate::widget::toggle(&app);
+            crate::tray::refresh_tray(&app);
         }
         "toggle_autostart" => {
             let next = !crate::autostart::is_enabled(&app);
             crate::autostart::set_enabled(&app, next)?;
+            crate::tray::refresh_tray(&app);
         }
         "quit" => {
             app.state::<crate::tray::AppLifecycle>()

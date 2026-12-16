@@ -1,12 +1,9 @@
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::io::Write;
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{
-    AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder, WindowEvent,
-};
+use std::sync::atomic::AtomicBool;
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Manager};
 
 pub struct AppLifecycle {
-    pub quitting: std::sync::atomic::AtomicBool,
+    pub quitting: AtomicBool,
 }
 
 #[cfg(target_os = "macos")]
@@ -21,26 +18,6 @@ fn activate_app_macos() {
         let mtm = objc2_foundation::MainThreadMarker::new_unchecked();
         let ns_app = objc2_app_kit::NSApplication::sharedApplication(mtm);
         ns_app.activateIgnoringOtherApps(true);
-    }
-}
-
-#[cfg(target_os = "macos")]
-fn bring_tray_menu_front(win: &tauri::WebviewWindow) {
-    if let Ok(ptr) = win.ns_window() {
-        let ns_win = unsafe { &*(ptr as *const objc2_app_kit::NSWindow) };
-        unsafe {
-            // 浮动菜单层级，确保盖在其他应用最大化/全屏窗口之上
-            ns_win.setLevel(101);
-            ns_win.setCollectionBehavior(
-                objc2_app_kit::NSWindowCollectionBehavior::CanJoinAllSpaces
-                    | objc2_app_kit::NSWindowCollectionBehavior::FullScreenAuxiliary
-                    | objc2_app_kit::NSWindowCollectionBehavior::IgnoresCycle
-                    | objc2_app_kit::NSWindowCollectionBehavior::Transient,
-            );
-            ns_win.setHidesOnDeactivate(false);
-            ns_win.orderFrontRegardless();
-            ns_win.makeKeyAndOrderFront(None);
-        }
     }
 }
 
@@ -82,124 +59,113 @@ pub fn toggle_main(app: &AppHandle) {
     }
 }
 
-static TRAY_MENU_FOCUSED: AtomicBool = AtomicBool::new(false);
+fn tray_stats(app: &AppHandle) -> (i64, i64, i64, bool, bool) {
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let (done, total, notes, widget_visible) = {
+        let state = app.state::<crate::commands::AppState>();
+        let data = state.db.lock().ok().map(|conn| {
+            let (d, t, n) = crate::entries::today_stats(&conn, &today).unwrap_or((0, 0, 0));
+            let wv = crate::settings::get_bool(&conn, "widget_visible", false).unwrap_or(false);
+            (d, t, n, wv)
+        });
+        data.unwrap_or((0, 0, 0, false))
+    };
+    let autostart = crate::autostart::is_enabled(app);
+    (done, total, notes, widget_visible, autostart)
+}
 
-fn debug_log(line: &str) {
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open("/tmp/tw-tray.log")
-    {
-        let _ = writeln!(f, "{} {}", chrono::Local::now().format("%H:%M:%S%.3f"), line);
+#[cfg(target_os = "macos")]
+mod native_menu {
+    use super::tray_stats;
+    use muda::{CheckMenuItem, ContextMenu, Menu, MenuItem, PredefinedMenuItem};
+    use std::cell::RefCell;
+    use tauri::AppHandle;
+
+    thread_local! {
+        static TRAY_MENU: RefCell<Option<Menu>> = const { RefCell::new(None) };
+    }
+
+    pub fn build(app: &AppHandle) -> Menu {
+        let (done, total, notes, widget_visible, autostart) = tray_stats(app);
+        let menu = Menu::new();
+        let todo = MenuItem::with_id(
+            "tray:open_todo",
+            format!("待办  {done}/{total}"),
+            true,
+            None,
+        );
+        let note = MenuItem::with_id("tray:open_note", format!("备注  {notes}"), true, None);
+        let sep1 = PredefinedMenuItem::separator();
+        let quick = MenuItem::with_id("tray:quick_add", "快速新建", true, None);
+        let toggle_main = MenuItem::with_id("tray:toggle_main", "显示/隐藏主窗口", true, None);
+        let widget = CheckMenuItem::with_id(
+            "tray:toggle_widget",
+            "显示桌面挂件",
+            true,
+            widget_visible,
+            None,
+        );
+        let autostart_item = CheckMenuItem::with_id(
+            "tray:toggle_autostart",
+            "开机自启",
+            true,
+            autostart,
+            None,
+        );
+        let sep2 = PredefinedMenuItem::separator();
+        let quit = MenuItem::with_id("tray:quit", "退出", true, None);
+        for item in [
+            &todo as &dyn muda::IsMenuItem,
+            &note,
+            &sep1,
+            &quick,
+            &toggle_main,
+            &widget,
+            &autostart_item,
+            &sep2,
+            &quit,
+        ] {
+            let _ = menu.append(item);
+        }
+        menu
+    }
+
+    pub fn apply(app: &AppHandle, menu: Menu) {
+        let Some(tray) = app.tray_by_id("main-tray") else {
+            return;
+        };
+        let ns_menu_ptr = menu.ns_menu() as usize;
+        let _ = tray.with_inner_tray_icon(move |inner| {
+            let Some(item) = inner.ns_status_item() else {
+                return;
+            };
+            unsafe {
+                let item_ptr = (&*item) as *const _ as *const objc2_app_kit::NSStatusItem;
+                let item = &*item_ptr;
+                let mtm = objc2_foundation::MainThreadMarker::new_unchecked();
+                if let Some(button) = item.button(mtm) {
+                    let subs = button.subviews();
+                    for sub in subs.to_vec() {
+                        sub.removeFromSuperview();
+                    }
+                }
+                if ns_menu_ptr != 0 {
+                    let ns_menu = &*(ns_menu_ptr as *const objc2_app_kit::NSMenu);
+                    item.setMenu(Some(ns_menu));
+                }
+            }
+        });
+        TRAY_MENU.with(|cell| {
+            *cell.borrow_mut() = Some(menu);
+        });
     }
 }
 
-/// 托盘菜单改为自绘窗口，不再使用原生菜单，无需刷新
-pub fn refresh_tray(_app: &AppHandle) {}
-
-const TRAY_MENU_W: f64 = 236.0;
-const TRAY_MENU_H: f64 = 330.0;
-
-fn show_or_hide_tray_menu(app: &AppHandle, rect: Option<tauri::Rect>) {
-    let win = match app.get_webview_window("tray-menu") {
-        Some(w) => w,
-        None => {
-            let built = WebviewWindowBuilder::new(app, "tray-menu", WebviewUrl::App("index.html".into()))
-                .title("今日事菜单")
-                .inner_size(TRAY_MENU_W, TRAY_MENU_H)
-                .resizable(false)
-                .decorations(false)
-                .transparent(true)
-                .skip_taskbar(true)
-                .always_on_top(true)
-                .shadow(false)
-                .accept_first_mouse(true)
-                .visible(false)
-                .build();
-            match built {
-                Ok(w) => {
-                    let ww = w.clone();
-                    w.on_window_event(move |event| {
-                        match event {
-                            WindowEvent::Focused(true) => {
-                                TRAY_MENU_FOCUSED.store(true, Ordering::SeqCst);
-                            }
-                            WindowEvent::Focused(false) => {
-                                // 只有曾经真正获得焦点时才在失焦后收起，避免全屏/最大化应用场景下刚显示就被误隐藏
-                                if TRAY_MENU_FOCUSED.swap(false, Ordering::SeqCst) {
-                                    let _ = ww.hide();
-                                    debug_log("hide on blur");
-                                }
-                            }
-                            _ => {}
-                        }
-                    });
-                    w
-                }
-                Err(_) => return,
-            }
-        }
-    };
-
-    if win.is_visible().unwrap_or(false) {
-        let _ = win.hide();
-        return;
-    }
-
-    let mut placed = false;
-    if let Ok(cursor) = app.cursor_position() {
-        let scale = app
-            .monitor_from_point(cursor.x, cursor.y)
-            .ok()
-            .flatten()
-            .map(|m| m.scale_factor())
-            .unwrap_or(1.0);
-        let w = TRAY_MENU_W * scale;
-        let h = TRAY_MENU_H * scale;
-        let mut x = cursor.x - w / 2.0;
-        let mut y = cursor.y + 18.0 * scale;
-        if let Ok(Some(m)) = app.monitor_from_point(cursor.x, cursor.y) {
-            let mp = m.position();
-            let ms = m.size();
-            let margin = 8.0 * scale;
-            x = x.clamp(mp.x as f64 + margin, (mp.x as f64 + ms.width as f64 - w - margin).max(mp.x as f64 + margin));
-            y = y.clamp(mp.y as f64 + margin, (mp.y as f64 + ms.height as f64 - h - margin).max(mp.y as f64 + margin));
-        }
-        let _ = win.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
-        debug_log(&format!(
-            "place by cursor cursor=({:.0},{:.0}) pos=({:.0},{:.0}) scale={} monitor={:?}",
-            cursor.x, cursor.y, x, y, scale, app.monitor_from_point(cursor.x, cursor.y).ok().flatten().map(|m| (m.position().x, m.position().y, m.size().width, m.size().height))
-        ));
-        placed = true;
-    }
-    if !placed {
-        if let Some(r) = rect {
-            let (rx, ry) = match r.position {
-                tauri::Position::Physical(p) => (p.x, p.y),
-                tauri::Position::Logical(p) => (p.x as i32, p.y as i32),
-            };
-            let (rw, rh) = match r.size {
-                tauri::Size::Physical(s) => (s.width as i32, s.height as i32),
-                tauri::Size::Logical(s) => (s.width as i32, s.height as i32),
-            };
-            let x = rx + rw / 2 - (TRAY_MENU_W as i32) / 2;
-            let y = ry + rh + 6;
-            let _ = win.set_position(PhysicalPosition::new(x.max(8), y.max(8)));
-            debug_log(&format!("place by rect rect=({rx},{ry},{rw},{rh}) pos=({x},{y})"));
-        }
-    }
-
-    TRAY_MENU_FOCUSED.store(false, Ordering::SeqCst);
-    let _ = win.show();
+pub fn refresh_tray(app: &AppHandle) {
     #[cfg(target_os = "macos")]
-    bring_tray_menu_front(&win);
-    let _ = win.set_focus();
-    debug_log(&format!(
-        "show visible={:?} focused={:?}",
-        win.is_visible(),
-        win.is_focused()
-    ));
-    let _ = tauri::Emitter::emit(app, "tray-menu:refresh", ());
+    native_menu::apply(app, native_menu::build(app));
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
 }
 
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -209,21 +175,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .icon_templated(icon)
         .show_menu_on_left_click(false)
         .show_menu_on_right_click(false)
-        .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
-                button: MouseButton::Left | MouseButton::Right,
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                let app = tray.app_handle().clone();
-                debug_log("tray click");
-                let rect = tray.rect().ok().flatten();
-                let _ = app.clone().run_on_main_thread(move || {
-                    show_or_hide_tray_menu(&app, rect);
-                });
-            }
-        })
         .build(app)?;
+    refresh_tray(app);
     Ok(())
 }
