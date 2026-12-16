@@ -267,16 +267,18 @@ export const api = {
 ### Task 8: 月历视图（年月切换、日期格提示、点选日期）
 
 **Files:**
-- Create: `src/views/CalendarView.vue`, `src/lib/calendar.ts`, `src/lib/calendar.test.ts`
+- Create: `src/views/CalendarView.vue`, `src/lib/calendar.ts`, `src/lib/calendar.test.ts`, `src/lib/holidays.ts`, `src/lib/holidays.test.ts`, `src/data/holidays/2026.json`
 
 **Interfaces:**
 - Produces `calendar.ts` 纯函数：`monthGrid(year, month): string[][]`（周一起始矩阵，补齐前后月）；`countByDate(entries: Entry[]): Record<string, number>`；`toFcEvents(entries: Entry[], selectedDate: string, today: string): EventInput[]`（无时间日期事件，`allDay: true`，按日期聚合）。
-- CalendarView：FullCalendar `dayGridPlugin`（仅月视图、隐藏自带 header），`dayCellContent` 渲染日期数字 +（有记录时）圆点或数字；`dateClick` → `store.selectDate(dateStr)`；今天与选中日高亮；顶栏 `‹ / 年月标题 / › / 回到今天`。
+- Produces `holidays.ts` 纯函数：`dayMark(dateStr: string): DayMark`，其中 `DayMark = { type: 'holiday'; name: string } | { type: 'workday' } | { type: 'weekend' } | { type: 'normal' }`；判定优先级：内置年度数据中的 `holidays` → `workdays`（覆盖周末）→ 周六/周日 `weekend` → `normal`；未收录年份只回退周末判断。
+- 数据文件 `src/data/holidays/2026.json` 结构：`{ "year": 2026, "holidays": { "2026-01-01": "元旦", ... }, "workdays": ["2026-01-04", ...] }`；录入 2026 官方安排：元旦 1/1–1/3、补班 1/4；春节 2/15–2/23、补班 2/14 与 2/28；清明节 4/4–4/6；劳动节 5/1–5/5、补班 5/9；端午节 6/19–6/21；中秋节 9/25–9/27；国庆节 10/1–10/7、补班 9/20 与 10/10。
+- CalendarView：FullCalendar `dayGridPlugin`（仅月视图、隐藏自带 header），`dayCellContent` 渲染日期数字 + 节假日/补班/周末样式与文字（holiday 浅粉底 + 节日名/“休”，workday 浅黄底 + “班”标记，weekend 日期数字暖色）+（有记录时）圆点或数字；`dateClick` → `store.selectDate(dateStr)`；今天与选中日高亮；顶栏 `‹ / 年月标题 / › / 回到今天`；月历下方一行小图例（法定假日 / 调休补班 / 周末）。
 
-- [ ] **Step 1: 写 calendar.test.ts 失败测试**（周一起始矩阵、跨月补齐、闰年 2 月；countByDate 聚合；toFcEvents 映射）
-- [ ] **Step 2: 实现 calendar.ts 与 CalendarView.vue**
-- [ ] **Step 3: 验证** `npm test -- src/lib/calendar.test.ts` PASS；`npm run dev` 年月切换、回到今天、点选正常
-- [ ] **Step 4: Commit** `git add src && git commit -m "feat: 月历视图与年月切换"`
+- [ ] **Step 1: 写 calendar.test.ts 与 holidays.test.ts 失败测试**（周一起始矩阵、跨月补齐、闰年 2 月；countByDate 聚合；toFcEvents 映射；dayMark：2026-10-01 → holiday 国庆节、2026-10-10 → workday、2026-10-11 → weekend、2026-10-08 → normal、2027-01-02 → weekend）
+- [ ] **Step 2: 实现 holidays.ts / 2026.json / calendar.ts 与 CalendarView.vue（含节假日样式与图例）**
+- [ ] **Step 3: 验证** `npm test -- src/lib/calendar.test.ts src/lib/holidays.test.ts` PASS；`npm run dev` 年月切换、回到今天、点选正常，2026 年国庆/补班/周末显示正确
+- [ ] **Step 4: Commit** `git add src && git commit -m "feat: 月历视图、节假日显示与年月切换"`
 
 ---
 
@@ -534,6 +536,6 @@ pub fn import_from_file(conn: &Connection, path: &Path) -> Result<ImportResult, 
 
 ## Self-Review 记录
 
-- **Spec coverage**：界面/月历→Task 7–8；详情与表单→Task 9；逾期顺延/置灰/取消→Task 10；每日一句与完成反馈→Task 11；等级规则与经验服务→Task 12；等级界面/称号切换/额度展示→Task 13；到点提醒→Task 14；托盘/单实例→Task 15；自启→Task 16；挂件→Task 17；导出导入→Task 18；打包验收与低功耗观察→Task 19；数据模型与契约→Task 2–4。无缺口。
+- **Spec coverage**：界面/月历→Task 7–8；节假日与周末/补班显示→Task 8；详情与表单→Task 9；逾期顺延/置灰/取消→Task 10；每日一句与完成反馈→Task 11；等级规则与经验服务→Task 12；等级界面/称号切换/额度展示→Task 13；到点提醒→Task 14；托盘/单实例→Task 15；自启→Task 16；挂件→Task 17；导出导入→Task 18；打包验收与低功耗观察→Task 19；数据模型与契约→Task 2–4。无缺口。
 - **Placeholder scan**：无 TBD/TODO；提醒默认预填规则（完成日期当天 09:00）、逾期展示范围（仅今天面板与挂件）、汇总阈值（>1 条合并）、每周完成经验额度 15 次（周一起始自然周）、15 级封顶与称号解锁等级表（1,2,3,5,7,9,11,13,14,15）均已写死。
 - **Type consistency**：`Entry`/`EntryInput`/`EntryPatch`/`ProfileState`/`Title` 在 Task 2/4/6/12/13/14/17/18 中字段名一致（snake_case）；Rust 仓储函数名（`list_month`、`list_by_date`、`list_overdue`、`claim_todo_xp`、`count_todo_xp_awarded_between`、`all_for_reminder`、`find_including_deleted`、`upsert_from_backup`）与使用处一致。
