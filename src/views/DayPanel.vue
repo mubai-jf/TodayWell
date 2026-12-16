@@ -208,7 +208,6 @@ async function toggleDone(e: Entry) {
   flex-direction: column;
   min-height: 0;
   padding: 16px 18px;
-  max-height: 100%;
 }
 .panel-head {
   display: flex;
@@ -248,7 +247,6 @@ async function toggleDone(e: Entry) {
 .panel-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
   padding-right: 2px;
 }
 .group {
