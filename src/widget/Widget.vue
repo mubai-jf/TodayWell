@@ -5,10 +5,10 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { api } from '../api'
 import type { Entry } from '../types'
 import { nowTimeStr, todayStr } from '../lib/date'
-import { overdueSourceLabel } from '../lib/todos'
+import { overdueSourceLabel, reminderLabel } from '../lib/todos'
 
 const today = ref(todayStr())
-const todayTodos = ref<Entry[]>([])
+const dayEntries = ref<Entry[]>([])
 const overdue = ref<Entry[]>([])
 let unlisten: UnlistenFn | undefined
 let timer: number | undefined
@@ -17,12 +17,66 @@ async function load() {
   today.value = todayStr()
   const day = await api.entries.listByDate(today.value)
   const overdueList = await api.entries.listOverdue(today.value, nowTimeStr())
-  const overdueIds = new Set(overdueList.map((e) => e.id))
-  todayTodos.value = day.filter(
-    (e) => e.kind === 'todo' && e.done_at === null && !overdueIds.has(e.id),
-  )
+  dayEntries.value = day
   overdue.value = overdueList
 }
+
+type GroupKey = 'overdue' | 'todo' | 'done' | 'note'
+const GROUP_COLLAPSED_KEY = 'tw-day-groups-collapsed'
+
+function loadGroupCollapsed(): Record<GroupKey, boolean> {
+  const fallback: Record<GroupKey, boolean> = {
+    overdue: false,
+    todo: false,
+    done: false,
+    note: false,
+  }
+  try {
+    if (typeof localStorage === 'undefined') return fallback
+    const raw = localStorage.getItem(GROUP_COLLAPSED_KEY)
+    if (!raw) return fallback
+    const parsed = JSON.parse(raw) as Partial<Record<GroupKey, unknown>>
+    return {
+      overdue: parsed.overdue === true,
+      todo: parsed.todo === true,
+      done: parsed.done === true,
+      note: parsed.note === true,
+    }
+  } catch {
+    return fallback
+  }
+}
+
+const collapsed = ref<Record<GroupKey, boolean>>(loadGroupCollapsed())
+
+function toggleGroup(key: GroupKey) {
+  collapsed.value[key] = !collapsed.value[key]
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(GROUP_COLLAPSED_KEY, JSON.stringify(collapsed.value))
+    }
+  } catch {
+    /* 忽略存储失败 */
+  }
+}
+
+const overdueIds = computed(() => new Set(overdue.value.map((e) => e.id)))
+const pendingTodos = computed(() =>
+  dayEntries.value.filter(
+    (e) => e.kind === 'todo' && e.done_at === null && !overdueIds.value.has(e.id),
+  ),
+)
+const doneTodos = computed(() =>
+  dayEntries.value.filter((e) => e.kind === 'todo' && e.done_at !== null),
+)
+const notes = computed(() => dayEntries.value.filter((e) => e.kind === 'note'))
+const isEmpty = computed(
+  () =>
+    overdue.value.length === 0 &&
+    pendingTodos.value.length === 0 &&
+    doneTodos.value.length === 0 &&
+    notes.value.length === 0,
+)
 
 onMounted(async () => {
   await load()
@@ -45,8 +99,8 @@ const dateLabel = computed(() => {
   return `${m}月${d}日 周${names[new Date(y, m - 1, d).getDay()]}`
 })
 
-async function complete(e: Entry) {
-  await api.entries.setDone(e.id, true)
+async function toggleDone(e: Entry) {
+  await api.entries.setDone(e.id, e.done_at === null)
 }
 function open(id?: string) {
   void api.widget.openMain(id)
@@ -68,23 +122,88 @@ function startResize(e: PointerEvent) {
       <span data-tauri-drag-region>{{ dateLabel }}</span>
     </div>
     <div class="list" data-tauri-drag-region>
-      <div v-for="e in todayTodos" :key="e.id" class="item">
-        <button type="button" class="chk" aria-label="完成" @click.stop="complete(e)"></button>
-        <button type="button" class="body" @click="open(e.id)">
-          <span class="t">{{ e.title }}</span>
-          <span v-if="e.time" class="tag">{{ e.time }}</span>
+      <section v-if="overdue.length > 0" class="group">
+        <button type="button" class="ghead" @click="toggleGroup('overdue')">
+          <span class="arr" :class="{ c: collapsed.overdue }">▾</span>
+          逾期待办<span class="gc">{{ overdue.length }}</span>
         </button>
-      </div>
-      <div v-for="e in overdue" :key="e.id" class="item">
-        <button type="button" class="chk" aria-label="完成" @click.stop="complete(e)"></button>
-        <button type="button" class="body" @click="open(e.id)">
-          <span class="t">{{ e.title }}</span>
-          <span class="tag over">{{ overdueSourceLabel(e.date, today, e.time) }}</span>
+        <div v-show="!collapsed.overdue">
+          <div v-for="e in overdue" :key="e.id" class="item">
+            <button type="button" class="chk" aria-label="完成" @click.stop="toggleDone(e)"></button>
+            <button type="button" class="body" @click="open(e.id)">
+              <span class="t">{{ e.title }}</span>
+              <span class="tag over">{{ overdueSourceLabel(e.date, today, e.time) }}</span>
+              <span v-if="e.reminder_at !== null" class="rtag">
+                🔔 {{ reminderLabel(e.reminder_at, e.date) }}
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="pendingTodos.length > 0" class="group">
+        <button type="button" class="ghead" @click="toggleGroup('todo')">
+          <span class="arr" :class="{ c: collapsed.todo }">▾</span>
+          待办<span class="gc">{{ pendingTodos.length }}</span>
         </button>
-      </div>
-      <p v-if="todayTodos.length === 0 && overdue.length === 0" class="empty">
-        今天还没有待办，轻松一下吧～
-      </p>
+        <div v-show="!collapsed.todo">
+          <div v-for="e in pendingTodos" :key="e.id" class="item">
+            <button type="button" class="chk" aria-label="完成" @click.stop="toggleDone(e)"></button>
+            <button type="button" class="body" @click="open(e.id)">
+              <span class="t">{{ e.title }}</span>
+              <span v-if="e.time" class="tag">{{ e.time }}</span>
+              <span v-if="e.reminder_at !== null" class="rtag">
+                🔔 {{ reminderLabel(e.reminder_at, e.date) }}
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="doneTodos.length > 0" class="group">
+        <button type="button" class="ghead" @click="toggleGroup('done')">
+          <span class="arr" :class="{ c: collapsed.done }">▾</span>
+          已完成<span class="gc">{{ doneTodos.length }}</span>
+        </button>
+        <div v-show="!collapsed.done">
+          <div v-for="e in doneTodos" :key="e.id" class="item done">
+            <button
+              type="button"
+              class="chk on"
+              aria-label="取消完成"
+              @click.stop="toggleDone(e)"
+            >
+              ✓
+            </button>
+            <button type="button" class="body" @click="open(e.id)">
+              <span class="t">{{ e.title }}</span>
+              <span v-if="e.reminder_at !== null" class="rtag">
+                🔔 {{ reminderLabel(e.reminder_at, e.date) }}
+              </span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="notes.length > 0" class="group">
+        <button type="button" class="ghead" @click="toggleGroup('note')">
+          <span class="arr" :class="{ c: collapsed.note }">▾</span>
+          备注<span class="gc">{{ notes.length }}</span>
+        </button>
+        <div v-show="!collapsed.note">
+          <button
+            v-for="e in notes"
+            :key="e.id"
+            type="button"
+            class="wnote"
+            @click="open(e.id)"
+          >
+            {{ e.content }}
+          </button>
+        </div>
+      </section>
+
+      <p v-if="isEmpty" class="empty">今天还没有记录，轻松一下吧～</p>
     </div>
     <div class="wfoot" @click="open()">今天也要好好爱自己</div>
     <div class="resize-handle" title="拖动调整大小" @pointerdown="startResize"></div>
@@ -132,7 +251,7 @@ function startResize(e: PointerEvent) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   flex: none;
 }
 .wh b {
@@ -147,26 +266,69 @@ function startResize(e: PointerEvent) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: none;
+}
+.list::-webkit-scrollbar {
+  display: none;
+}
+.group {
+  margin-top: 4px;
+}
+.ghead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ghead:hover {
+  color: var(--ink);
+}
+.arr {
+  display: inline-block;
+  font-size: 9px;
+  transition: transform 0.15s;
+}
+.arr.c {
+  transform: rotate(-90deg);
+}
+.gc {
+  color: #b8b2a5;
 }
 .item {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 8px 0;
+  gap: 7px;
+  padding: 7px 0;
   border-bottom: 1px dashed #f3eee4;
 }
 .item:last-child {
   border-bottom: none;
 }
 .chk {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   border-radius: 6px;
   border: 1.5px solid #d9d3c5;
   background: #fff;
   flex: none;
   margin-top: 1px;
   padding: 0;
+  font-size: 10px;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.chk.on {
+  background: var(--mint-deep);
+  border-color: var(--mint-deep);
 }
 .body {
   flex: 1;
@@ -187,6 +349,13 @@ function startResize(e: PointerEvent) {
   word-break: break-word;
   line-height: 1.4;
 }
+.done .t {
+  color: #c6c1b6;
+  text-decoration: line-through;
+}
+.done .body {
+  color: #c6c1b6;
+}
 .tag {
   font-size: 10px;
   border-radius: 99px;
@@ -198,6 +367,32 @@ function startResize(e: PointerEvent) {
 .tag.over {
   background: #ffe3cf;
   color: #c1732d;
+}
+.rtag {
+  font-size: 10px;
+  border-radius: 99px;
+  padding: 0 6px;
+  background: #fff3dd;
+  color: #a8732a;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+.wnote {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: #fffdf8;
+  border: 1px solid #f2ece0;
+  border-radius: 10px;
+  padding: 7px 9px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #6e6b62;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-top: 5px;
+  cursor: pointer;
 }
 .empty {
   color: var(--muted);
