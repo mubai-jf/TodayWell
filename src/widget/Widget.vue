@@ -12,15 +12,29 @@ const dayEntries = ref<Entry[]>([])
 const overdue = ref<Entry[]>([])
 let unlisten: UnlistenFn | undefined
 let timer: number | undefined
+const listEl = ref<HTMLElement | null>(null)
 const scrollingList = ref(false)
 let scrollHideTimer: number | undefined
 
-function onListScroll() {
+function markScrolling() {
   scrollingList.value = true
   if (scrollHideTimer !== undefined) window.clearTimeout(scrollHideTimer)
   scrollHideTimer = window.setTimeout(() => {
     scrollingList.value = false
   }, 700)
+}
+
+function onListScroll() {
+  markScrolling()
+}
+
+function onWheel(e: WheelEvent) {
+  const el = listEl.value
+  if (!el) return
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+  e.preventDefault()
+  el.scrollTop += e.deltaY
+  markScrolling()
 }
 
 async function load() {
@@ -127,12 +141,13 @@ function startResize(e: PointerEvent) {
 </script>
 
 <template>
-  <div class="widget" data-tauri-drag-region>
+  <div class="widget" data-tauri-drag-region @wheel="onWheel">
     <div class="wh" data-tauri-drag-region>
       <b @click="open()">今日事</b>
       <span data-tauri-drag-region>{{ dateLabel }}</span>
     </div>
     <div
+      ref="listEl"
       class="list"
       :class="{ scrolling: scrollingList }"
       @scroll.passive="onListScroll"
