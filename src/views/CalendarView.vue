@@ -253,7 +253,18 @@ function onCellClick(key: string, inMonth: boolean) {
                 v-if="c.todos > 0 && c.todoDone === c.todos"
                 class="crown"
                 title="待办全部完成"
-              >👑</span>
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                  <path
+                    d="M4.5 18h15M5.5 15.5L3.8 7.5l4.7 3.2L12 5.2l3.5 5.5 4.7-3.2-1.7 8z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    stroke-linejoin="round"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </span>
               <span v-if="c.label" class="hname">{{ c.label }}</span>
               <span v-else-if="c.subLabel" class="lunar" :class="{ fest: c.subHighlight }">{{ c.subLabel }}</span>
               <span v-if="c.todos > c.todoDone || c.notes > 0" class="dots">
@@ -472,13 +483,13 @@ function onCellClick(key: string, inMonth: boolean) {
 }
 .crown {
   position: absolute;
-  right: 4px;
-  top: 2px;
-  font-size: 17px;
-  line-height: 1;
-  transform: rotate(20deg);
+  right: 5px;
+  top: 4px;
+  color: #d0a455;
+  opacity: 0.85;
+  line-height: 0;
+  transform: rotate(18deg);
   pointer-events: none;
-  filter: drop-shadow(0 1px 1px rgba(150, 110, 20, 0.25));
 }
 .cnt.note {
   background: #ffe6cc;
