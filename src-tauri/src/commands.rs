@@ -1,5 +1,5 @@
 use crate::model::*;
-use crate::{entries, settings};
+use crate::{entries, profile, settings};
 use rusqlite::Connection;
 use serde_json::Value;
 use std::sync::Mutex;
@@ -15,6 +15,29 @@ pub fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+fn today_local() -> String {
+    chrono::Local::now().format("%Y-%m-%d").to_string()
+}
+
+fn emit_profile(app: &AppHandle, state: ProfileState, leveled_up: bool) {
+    let _ = app.emit("profile:changed", state.clone());
+    if leveled_up {
+        let new_titles: Vec<Title> = profile::TITLES
+            .iter()
+            .filter(|t| t.min_level == state.level)
+            .map(|t| Title {
+                id: t.id.to_string(),
+                name: t.name.to_string(),
+                min_level: t.min_level,
+            })
+            .collect();
+        let _ = app.emit(
+            "profile:level-up",
+            serde_json::json!({ "level": state.level, "new_titles": new_titles }),
+        );
+    }
 }
 
 #[tauri::command]
@@ -52,9 +75,13 @@ pub fn entries_create(
     input: EntryInput,
 ) -> Result<Entry, String> {
     let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
-    let entry = entries::create(&conn, input, now_ms(), uuid::Uuid::new_v4().to_string())?;
+    let now = now_ms();
+    let entry = entries::create(&conn, input, now, uuid::Uuid::new_v4().to_string())?;
+    let (profile_state, leveled_up) =
+        profile::on_record_created(&conn, now, &today_local())?;
     drop(conn);
     let _ = app.emit("entries:changed", ());
+    emit_profile(&app, profile_state, leveled_up);
     Ok(entry)
 }
 
@@ -89,9 +116,18 @@ pub fn entries_set_done(
     done: bool,
 ) -> Result<Entry, String> {
     let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
-    let entry = entries::set_done(&conn, &id, done, now_ms())?;
+    let now = now_ms();
+    let entry = entries::set_done(&conn, &id, done, now)?;
+    let profile_update = if done {
+        Some(profile::on_todo_done(&conn, &id, now)?)
+    } else {
+        None
+    };
     drop(conn);
     let _ = app.emit("entries:changed", ());
+    if let Some((profile_state, leveled_up, _quota)) = profile_update {
+        emit_profile(&app, profile_state, leveled_up);
+    }
     Ok(entry)
 }
 
@@ -138,13 +174,22 @@ pub fn backup_import() -> Result<Value, String> {
 }
 
 #[tauri::command]
-pub fn profile_get() -> Result<ProfileState, String> {
-    Err("NOT_IMPLEMENTED".into())
+pub fn profile_get(state: State<'_, AppState>) -> Result<ProfileState, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    profile::get_state(&conn, now_ms())
 }
 
 #[tauri::command]
-pub fn profile_set_title(_title_id: String) -> Result<ProfileState, String> {
-    Err("NOT_IMPLEMENTED".into())
+pub fn profile_set_title(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    title_id: String,
+) -> Result<ProfileState, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    let state_after = profile::select_title(&conn, &title_id, now_ms())?;
+    drop(conn);
+    let _ = app.emit("profile:changed", state_after.clone());
+    Ok(state_after)
 }
 
 #[tauri::command]

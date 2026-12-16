@@ -6,6 +6,7 @@ pub mod commands;
 pub mod db;
 pub mod entries;
 pub mod model;
+pub mod profile;
 pub mod settings;
 
 pub use commands::AppState;
