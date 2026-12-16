@@ -173,12 +173,12 @@ button {
   color: var(--pink-ink);
 }
 
-.pill.todo {
+.pill.p-todo {
   background: #d6e5ff;
   color: #2f5cc0;
 }
 
-.pill.note {
+.pill.p-note {
   background: #e4d9ff;
   color: #6044b5;
 }

@@ -56,7 +56,7 @@ async function remove() {
         <button v-if="entry" type="button" class="pill ghost danger" @click="remove">删除</button>
         <span style="flex: 1"></span>
         <button type="button" class="pill ghost" @click="emit('close')">取消</button>
-        <button type="button" class="pill note" @click="save">保存</button>
+        <button type="button" class="pill p-note" @click="save">保存</button>
       </div>
     </div>
   </div>

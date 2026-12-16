@@ -183,8 +183,8 @@ async function toggleDone(e: Entry) {
     </div>
 
     <footer class="panel-actions">
-      <button type="button" class="pill todo" @click="openNewTodo">＋ 待办</button>
-      <button type="button" class="pill note" @click="openNewNote">＋ 备注</button>
+      <button type="button" class="pill p-todo" @click="openNewTodo">＋ 待办</button>
+      <button type="button" class="pill p-note" @click="openNewNote">＋ 备注</button>
     </footer>
 
     <Transition name="pop">
@@ -374,6 +374,8 @@ async function toggleDone(e: Entry) {
 .panel-actions .pill {
   padding: 7px 14px;
   font-size: var(--fs-small);
+  flex: none;
+  white-space: nowrap;
 }
 .encourage-pop {
   position: absolute;
