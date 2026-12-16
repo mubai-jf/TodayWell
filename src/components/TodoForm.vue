@@ -126,10 +126,14 @@ async function remove() {
     <div class="modal-card">
       <h3>{{ entry ? '编辑待办' : '新建待办' }}</h3>
       <label class="field">
-        <span>标题</span>
+        <span class="field-label-row">
+          <span>标题</span>
+          <span class="char-count">{{ title.length }}/200</span>
+        </span>
         <textarea
           v-model="title"
           class="input title-area"
+          maxlength="200"
           placeholder="要做什么？"
           autofocus
         ></textarea>
@@ -225,6 +229,16 @@ h3 {
 }
 .input:focus {
   border-color: var(--mint-deep);
+}
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.char-count {
+  font-size: 11px;
+  color: #c0baad;
 }
 .title-area {
   min-height: 64px;

@@ -73,8 +73,14 @@ fn validate_entry(
     if kind == "todo" && title.trim().is_empty() {
         return Err("TITLE_REQUIRED".into());
     }
+    if kind == "todo" && title.chars().count() > 200 {
+        return Err("TITLE_TOO_LONG".into());
+    }
     if kind == "note" && content.trim().is_empty() {
         return Err("CONTENT_REQUIRED".into());
+    }
+    if kind == "note" && content.chars().count() > 2000 {
+        return Err("CONTENT_TOO_LONG".into());
     }
     Ok(())
 }
@@ -414,6 +420,23 @@ mod tests {
         let note = create(&conn, note_input("2026-12-16", "随想"), 1, "n1".into()).unwrap();
         assert_eq!(note.time, None, "note time forced null");
         assert_eq!(note.title, "");
+    }
+
+    #[test]
+    fn title_and_content_length_limits() {
+        let conn = mem();
+        let long_title = "字".repeat(201);
+        assert_eq!(
+            create(&conn, todo_input("2026-12-16", &long_title), 1, "t".into()).unwrap_err(),
+            "TITLE_TOO_LONG"
+        );
+        assert!(create(&conn, todo_input("2026-12-16", &"字".repeat(200)), 1, "t200".into()).is_ok());
+        let long_note = "记".repeat(2001);
+        assert_eq!(
+            create(&conn, note_input("2026-12-16", &long_note), 1, "n".into()).unwrap_err(),
+            "CONTENT_TOO_LONG"
+        );
+        assert!(create(&conn, note_input("2026-12-16", &"记".repeat(2000)), 1, "n2000".into()).is_ok());
     }
 
     #[test]
