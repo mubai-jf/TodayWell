@@ -212,8 +212,65 @@ function onQuickBlur() {
   if (addingKind.value) void submitAdd()
 }
 
-function editEntry(e: Entry) {
-  void api.widget.openMain(e.id, e.date)
+const editingId = ref<string | null>(null)
+const editingKind = ref<'todo' | 'note' | null>(null)
+const editingText = ref('')
+const editInput = ref<HTMLTextAreaElement | null>(null)
+
+function setEditRef(el: unknown) {
+  editInput.value = (el as HTMLTextAreaElement | null) ?? null
+}
+
+async function startEdit(e: Entry) {
+  if (addingKind.value) void submitAdd()
+  editingId.value = e.id
+  editingKind.value = e.kind
+  editingText.value = e.kind === 'todo' ? e.title : e.content
+  await nextTick()
+  const el = editInput.value
+  if (el) {
+    el.focus()
+    const len = el.value.length
+    el.setSelectionRange(len, len)
+  }
+}
+
+function cancelEdit() {
+  editingId.value = null
+  editingKind.value = null
+  editingText.value = ''
+}
+
+async function saveEdit() {
+  const id = editingId.value
+  const kind = editingKind.value
+  if (!id || !kind) return
+  const text = editingText.value
+  cancelEdit()
+  if (!text.trim()) return
+  try {
+    if (kind === 'todo') {
+      await api.entries.update(id, { title: text })
+    } else {
+      await api.entries.update(id, { content: text })
+    }
+  } catch {
+    /* 忽略保存失败，条目保留原内容 */
+  }
+}
+
+function onEditKeydown(e: KeyboardEvent, kind: 'todo' | 'note') {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    cancelEdit()
+    return
+  }
+  const confirmEnter =
+    e.key === 'Enter' && (kind === 'todo' || e.metaKey || e.ctrlKey) && !e.shiftKey
+  if (confirmEnter) {
+    e.preventDefault()
+    void saveEdit()
+  }
 }
 
 function startResize(e: PointerEvent) {
@@ -258,7 +315,17 @@ function startResize(e: PointerEvent) {
         <div v-show="!collapsed.overdue">
           <div v-for="e in overdue" :key="e.id" class="item">
             <button type="button" class="chk" aria-label="完成" @click.stop="toggleDone(e)"></button>
-            <div class="body" @dblclick.stop="editEntry(e)">
+            <div v-if="editingId === e.id" class="body editing">
+              <textarea
+                :ref="setEditRef"
+                v-model="editingText"
+                class="quick-input edit-input"
+                maxlength="200"
+                @keydown="onEditKeydown($event, 'todo')"
+                @blur="saveEdit"
+              ></textarea>
+            </div>
+            <div v-else class="body" @dblclick.stop="startEdit(e)">
               <span class="t">{{ e.title }}</span>
               <span class="tag over">{{ overdueSourceLabel(e.date, today, e.time) }}</span>
               <span v-if="e.reminder_at !== null" class="rtag">
@@ -277,7 +344,17 @@ function startResize(e: PointerEvent) {
         <div v-show="!collapsed.todo">
           <div v-for="e in pendingTodos" :key="e.id" class="item">
             <button type="button" class="chk" aria-label="完成" @click.stop="toggleDone(e)"></button>
-            <div class="body" @dblclick.stop="editEntry(e)">
+            <div v-if="editingId === e.id" class="body editing">
+              <textarea
+                :ref="setEditRef"
+                v-model="editingText"
+                class="quick-input edit-input"
+                maxlength="200"
+                @keydown="onEditKeydown($event, 'todo')"
+                @blur="saveEdit"
+              ></textarea>
+            </div>
+            <div v-else class="body" @dblclick.stop="startEdit(e)">
               <span class="t">{{ e.title }}</span>
               <span v-if="e.time" class="tag">{{ e.time }}</span>
               <span v-if="e.reminder_at !== null" class="rtag">
@@ -303,7 +380,17 @@ function startResize(e: PointerEvent) {
             >
               ✓
             </button>
-            <div class="body" @dblclick.stop="editEntry(e)">
+            <div v-if="editingId === e.id" class="body editing">
+              <textarea
+                :ref="setEditRef"
+                v-model="editingText"
+                class="quick-input edit-input"
+                maxlength="200"
+                @keydown="onEditKeydown($event, 'todo')"
+                @blur="saveEdit"
+              ></textarea>
+            </div>
+            <div v-else class="body" @dblclick.stop="startEdit(e)">
               <span class="t">{{ e.title }}</span>
               <span v-if="e.reminder_at !== null" class="rtag">
                 🔔 {{ reminderLabel(e.reminder_at, e.date) }}
@@ -319,9 +406,21 @@ function startResize(e: PointerEvent) {
           备注<span class="gc">{{ notes.length }}</span>
         </button>
         <div v-show="!collapsed.note">
-          <div v-for="e in notes" :key="e.id" class="wnote" @dblclick.stop="editEntry(e)">
-            {{ e.content }}
-          </div>
+          <template v-for="e in notes" :key="e.id">
+            <div v-if="editingId === e.id" class="wnote editing">
+              <textarea
+                :ref="setEditRef"
+                v-model="editingText"
+                class="quick-input edit-input note-edit"
+                maxlength="2000"
+                @keydown="onEditKeydown($event, 'note')"
+                @blur="saveEdit"
+              ></textarea>
+            </div>
+            <div v-else class="wnote" @dblclick.stop="startEdit(e)">
+              {{ e.content }}
+            </div>
+          </template>
         </div>
       </section>
 
@@ -639,5 +738,22 @@ function startResize(e: PointerEvent) {
 }
 .ctx-dot.note {
   background: #f29b4b;
+}
+
+.body.editing,
+.wnote.editing {
+  cursor: default;
+}
+.edit-input {
+  width: 100%;
+  min-height: 34px;
+  resize: vertical;
+  line-height: 1.5;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.note-edit {
+  min-height: 64px;
+  font-size: 12px;
 }
 </style>
