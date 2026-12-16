@@ -301,7 +301,8 @@ function onCellClick(key: string, inMonth: boolean) {
 }
 .wk {
   font-size: 12px;
-  color: var(--muted);
+  color: #8f8c82;
+  font-weight: 600;
   text-align: center;
   padding: 4px 0;
 }
@@ -319,10 +320,14 @@ function onCellClick(key: string, inMonth: boolean) {
   justify-content: flex-start;
   padding: 7px 9px;
   font-size: 14px;
+  font-weight: 500;
   background: #fff;
   border: 1px solid transparent;
-  color: var(--ink);
+  color: #3f3f38;
   text-align: left;
+}
+.dnum {
+  font-weight: 600;
 }
 .day:hover {
   border-color: #e7f4ec;
@@ -331,7 +336,8 @@ function onCellClick(key: string, inMonth: boolean) {
 .day.out:hover {
   background: transparent;
   border-color: transparent;
-  color: #dad5ca;
+  color: #d3cdc0;
+  font-weight: 500;
   cursor: default;
 }
 .day.today {
@@ -347,7 +353,7 @@ function onCellClick(key: string, inMonth: boolean) {
 .day.weekend {
   background: #fff3f3;
   border-color: #ffe0e0;
-  color: #d16a6a;
+  color: #cc5f5f;
   font-weight: 600;
 }
 .day.holiday {
@@ -366,33 +372,35 @@ function onCellClick(key: string, inMonth: boolean) {
   position: absolute;
   left: 9px;
   bottom: 6px;
-  font-size: 10px;
-  font-weight: 500;
-  color: #e08a8a;
+  font-size: 11px;
+  font-weight: 600;
+  color: #d97a7a;
 }
 .workday .hname {
-  color: #c28b2c;
+  color: #b47c1b;
 }
 .lunar {
   position: absolute;
   left: 9px;
   bottom: 6px;
-  font-size: 10px;
-  color: #b6b0a3;
-  font-weight: 400;
+  font-size: 11px;
+  color: #8f897c;
+  font-weight: 500;
   max-width: calc(100% - 18px);
   overflow: hidden;
   white-space: nowrap;
 }
 .lunar.fest {
-  color: #d07f62;
-  font-weight: 600;
+  color: #c9684a;
+  font-weight: 700;
 }
 .weekend .lunar {
-  color: #dba6a6;
+  color: #c48787;
+  font-weight: 600;
 }
 .weekend .lunar.fest {
-  color: #c96f5f;
+  color: #c05f4a;
+  font-weight: 700;
 }
 .dots {
   position: absolute;
@@ -422,8 +430,9 @@ function onCellClick(key: string, inMonth: boolean) {
   display: flex;
   align-items: center;
   gap: 16px;
-  font-size: 11px;
-  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  color: #8f8c82;
   margin-top: 8px;
 }
 .lg {
