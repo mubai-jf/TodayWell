@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countByDate, monthGrid } from './calendar'
+import { countByDate, countKindsByDate, monthGrid } from './calendar'
 import type { Entry } from '../types'
 
 function entry(partial: Partial<Entry>): Entry {
@@ -47,5 +47,15 @@ describe('countByDate', () => {
       entry({ id: 'c', date: '2026-12-17', deleted_at: 5 }),
     ])
     expect(counts).toEqual({ '2026-12-16': 2 })
+  })
+
+  it('counts todos and notes separately per date', () => {
+    const counts = countKindsByDate([
+      entry({ id: 'a', date: '2026-12-16', kind: 'todo' }),
+      entry({ id: 'b', date: '2026-12-16', kind: 'todo' }),
+      entry({ id: 'c', date: '2026-12-16', kind: 'note', content: 'n' }),
+      entry({ id: 'd', date: '2026-12-17', deleted_at: 5 }),
+    ])
+    expect(counts).toEqual({ '2026-12-16': { todo: 2, note: 1 } })
   })
 })

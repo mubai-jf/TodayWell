@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useEntriesStore } from '../stores/entries'
-import { countByDate, monthGrid } from '../lib/calendar'
+import { countKindsByDate, monthGrid, type KindCounts } from '../lib/calendar'
 import { dayMark, ensureYearData, holidaysVersion } from '../lib/holidays'
 import { lunarLabel } from '../lib/lunar'
 import { pad2, shiftMonth } from '../lib/date'
@@ -14,7 +14,7 @@ const RANGE = 12
 const scroller = ref<HTMLElement | null>(null)
 const anchor = reactive({ year: store.viewYear, month: store.viewMonth })
 const currentIndex = ref(RANGE)
-const monthCounts = reactive<Record<string, Record<string, number>>>({})
+const monthCounts = reactive<Record<string, Record<string, KindCounts>>>({})
 const loading = new Set<string>()
 let scrollRafId = 0
 let resizeObserver: ResizeObserver | undefined
@@ -53,7 +53,8 @@ function buildWeeks(year: number, month: number) {
           label: '',
           subLabel: '',
           subHighlight: false,
-          count: 0,
+          todos: 0,
+          notes: 0,
           inMonth: false,
           classes: {
             out: true,
@@ -82,14 +83,15 @@ function buildWeeks(year: number, month: number) {
           subHighlight = lunar.highlight
         }
       }
-      const count = countsMap[key] ?? 0
+      const counts = countsMap[key] ?? { todo: 0, note: 0 }
       return {
         key,
         day: Number(key.slice(8)),
         label,
         subLabel,
         subHighlight,
-        count,
+        todos: counts.todo,
+        notes: counts.note,
         inMonth: true,
         classes: {
           out: false,
@@ -117,7 +119,7 @@ async function ensureMonth(year: number, month: number) {
   loading.add(key)
   try {
     const list = await api.entries.listMonth(year, month)
-    monthCounts[key] = countByDate(list)
+    monthCounts[key] = countKindsByDate(list)
   } catch {
     /* 忽略单个预览月加载失败 */
   } finally {
@@ -247,9 +249,9 @@ function onCellClick(key: string, inMonth: boolean) {
               <span class="dnum">{{ c.day }}</span>
               <span v-if="c.label" class="hname">{{ c.label }}</span>
               <span v-else-if="c.subLabel" class="lunar" :class="{ fest: c.subHighlight }">{{ c.subLabel }}</span>
-              <span v-if="c.count > 0" class="dots">
-                <span v-if="c.count > 1" class="cnt">{{ c.count }}</span>
-                <span v-else class="dot"></span>
+              <span v-if="c.todos > 0 || c.notes > 0" class="dots">
+                <span v-if="c.todos > 0" class="cnt todo">{{ c.todos }}</span>
+                <span v-if="c.notes > 0" class="cnt note">{{ c.notes }}</span>
               </span>
             </button>
           </template>
@@ -261,6 +263,8 @@ function onCellClick(key: string, inMonth: boolean) {
       <span><i class="lg lg-work"></i>调休补班</span>
       <span><i class="lg lg-week"></i>周末</span>
       <span><i class="lg lg-today"></i>今天</span>
+      <span><i class="lg lg-todo"></i>待办</span>
+      <span><i class="lg lg-note"></i>备注</span>
     </div>
   </div>
 </template>
@@ -422,8 +426,19 @@ function onCellClick(key: string, inMonth: boolean) {
   color: var(--mint-ink);
   border-radius: 99px;
   padding: 1px 5px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.3;
   border: 1px solid #bfe7d1;
+}
+.cnt.todo {
+  background: #e3f6ec;
+  color: #2e7a58;
+  border-color: #a7e0c0;
+}
+.cnt.note {
+  background: #ffe8e8;
+  color: #b85c5c;
+  border-color: #ffcdcd;
 }
 .legend {
   flex: none;
@@ -457,6 +472,14 @@ function onCellClick(key: string, inMonth: boolean) {
 .lg-today {
   background: var(--mint);
   border: 1px solid #b8e2cc;
+}
+.lg-todo {
+  background: #8fd4b0;
+  border-radius: 50%;
+}
+.lg-note {
+  background: #f0a8a8;
+  border-radius: 50%;
 }
 .src {
   margin-left: auto;
