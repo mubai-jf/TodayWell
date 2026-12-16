@@ -3,6 +3,10 @@ name = "todaywell"
 version = "0.1.0"
 edition = "2021"
 
+[[bin]]
+name = "今日事"
+path = "src/main.rs"
+
 [lib]
 name = "todaywell_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
