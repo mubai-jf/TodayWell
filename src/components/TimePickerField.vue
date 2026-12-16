@@ -15,43 +15,52 @@ const emit = defineEmits<{ (e: 'update:modelValue', v: string | null): void }>()
 const open = ref(false)
 const hourList = ref<HTMLElement | null>(null)
 const minuteList = ref<HTMLElement | null>(null)
+const draftHour = ref('00')
+const draftMinute = ref('00')
 
-function parts(): { h: string; m: string } {
-  if (!props.modelValue) return { h: '', m: '' }
-  const [h, m] = props.modelValue.split(':')
-  return { h: h ?? '00', m: m ?? '00' }
+function currentParts(): { h: string; m: string } {
+  const now = new Date()
+  return { h: pad2(now.getHours()), m: pad2(now.getMinutes()) }
+}
+
+function initDraft() {
+  if (props.modelValue) {
+    const [h, m] = props.modelValue.split(':')
+    draftHour.value = h || '00'
+    draftMinute.value = m || '00'
+  } else {
+    const now = currentParts()
+    draftHour.value = now.h
+    draftMinute.value = now.m
+  }
 }
 
 async function toggle() {
   open.value = !open.value
   if (!open.value) return
-  const { h, m } = parts()
-  const now = new Date()
-  const targetH = h || pad2(now.getHours())
-  const targetM = m || pad2(now.getMinutes())
+  initDraft()
   await nextTick()
   if (hourList.value) {
-    const idx = HOURS.indexOf(targetH)
+    const idx = HOURS.indexOf(draftHour.value)
     hourList.value.scrollTop = Math.max(0, idx) * ITEM_H
   }
   if (minuteList.value) {
-    const idx = MINUTES.indexOf(targetM)
+    const idx = MINUTES.indexOf(draftMinute.value)
     minuteList.value.scrollTop = Math.max(0, idx) * ITEM_H
   }
 }
 
 function pickHour(h: string) {
-  const { m } = parts()
-  const now = new Date()
-  const minute = m || pad2(now.getMinutes())
-  emit('update:modelValue', `${h}:${minute}`)
+  draftHour.value = h
 }
 
 function pickMinute(m: string) {
-  const { h } = parts()
-  const now = new Date()
-  const hour = h || pad2(now.getHours())
-  emit('update:modelValue', `${hour}:${m}`)
+  draftMinute.value = m
+}
+
+function confirm() {
+  emit('update:modelValue', `${draftHour.value}:${draftMinute.value}`)
+  open.value = false
 }
 
 function clear() {
@@ -76,7 +85,7 @@ function clear() {
               :key="h"
               type="button"
               class="tp-item"
-              :class="{ sel: parts().h === h }"
+              :class="{ sel: draftHour === h }"
               @click="pickHour(h)"
             >
               {{ h }}
@@ -89,7 +98,7 @@ function clear() {
               :key="m"
               type="button"
               class="tp-item"
-              :class="{ sel: parts().m === m }"
+              :class="{ sel: draftMinute === m }"
               @click="pickMinute(m)"
             >
               {{ m }}
@@ -98,7 +107,7 @@ function clear() {
         </div>
         <div class="tp-foot">
           <button v-if="allowEmpty" type="button" class="tp-link" @click="clear">不设置</button>
-          <button type="button" class="tp-link" @click="open = false">完成</button>
+          <button type="button" class="tp-link strong" @click="confirm">完成</button>
         </div>
       </div>
     </template>
@@ -215,5 +224,8 @@ function clear() {
   color: var(--mint-ink);
   padding: 2px 4px;
   cursor: pointer;
+}
+.tp-link.strong {
+  font-weight: 700;
 }
 </style>
