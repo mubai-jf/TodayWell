@@ -254,15 +254,19 @@ function onCellClick(key: string, inMonth: boolean) {
                 class="crown"
                 title="待办全部完成"
               >
-                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                   <path
-                    d="M4.5 18h15M5.5 15.5L3.8 7.5l4.7 3.2L12 5.2l3.5 5.5 4.7-3.2-1.7 8z"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.6"
+                    d="M5.5 16.5L3.8 8l4.7 3.2L12 5.7l3.5 5.5 4.7-3.2-1.7 8.5z"
+                    fill="#ffe7a8"
+                    stroke="#d9a23f"
+                    stroke-width="1.5"
                     stroke-linejoin="round"
                     stroke-linecap="round"
                   />
+                  <circle cx="3.8" cy="7" r="1.1" fill="#d9a23f" />
+                  <circle cx="12" cy="4.6" r="1.2" fill="#d9a23f" />
+                  <circle cx="20.2" cy="7" r="1.1" fill="#d9a23f" />
+                  <path d="M5.5 19h13" stroke="#d9a23f" stroke-width="1.5" stroke-linecap="round" />
                 </svg>
               </span>
               <span v-if="c.label" class="hname">{{ c.label }}</span>
@@ -483,13 +487,12 @@ function onCellClick(key: string, inMonth: boolean) {
 }
 .crown {
   position: absolute;
-  right: 5px;
-  top: 4px;
-  color: #d0a455;
-  opacity: 0.85;
+  right: 4px;
+  top: 3px;
   line-height: 0;
   transform: rotate(18deg);
   pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(160, 115, 30, 0.22));
 }
 .cnt.note {
   background: #ffe6cc;
