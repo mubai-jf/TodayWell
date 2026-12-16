@@ -96,6 +96,10 @@ function onCellClick(key: string, inMonth: boolean) {
 .calendar-wrap {
   display: flex;
   flex-direction: column;
+  max-height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 .grid7 {
   display: grid;
@@ -109,12 +113,12 @@ function onCellClick(key: string, inMonth: boolean) {
   padding: 4px 0;
 }
 .days {
-  grid-template-rows: repeat(6, minmax(58px, 1fr));
+  grid-template-rows: repeat(6, minmax(76px, 1fr));
   flex: 1;
 }
 .day {
   position: relative;
-  min-height: 58px;
+  min-height: 76px;
   border-radius: 12px;
   display: flex;
   align-items: flex-start;

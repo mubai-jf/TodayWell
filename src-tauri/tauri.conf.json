@@ -17,8 +17,8 @@
         "title": "今日事 TodayWell",
         "width": 1120,
         "height": 760,
-        "minWidth": 900,
-        "minHeight": 620,
+        "minWidth": 860,
+        "minHeight": 520,
         "resizable": true
       }
     ],
