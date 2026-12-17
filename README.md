@@ -14,6 +14,10 @@
 
 详细设计与实施记录见 [docs/](docs/)。
 
+## 界面预览
+
+![今日事主界面](docs/screenshots/main.png)
+
 ## 开发
 
 前置：Node 20+、Rust 工具链（`rustup`）；macOS 需 Xcode Command Line Tools，Windows 需 MSVC Build Tools。
