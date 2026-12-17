@@ -4,6 +4,7 @@ import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import App from './App.vue'
 import Widget from './widget/Widget.vue'
 import TrayMenu from './tray/TrayMenu.vue'
+import ReminderPopup from './reminder/ReminderPopup.vue'
 import './styles/theme.css'
 
 const isMac = navigator.userAgent.includes('Mac')
@@ -26,10 +27,17 @@ document.body.dataset.font =
   savedFont === 'medium' || savedFont === 'large' ? savedFont : 'small'
 
 const label = getCurrentWebviewWindow().label
-if (label === 'widget' || label === 'tray-menu') {
+if (label === 'widget' || label === 'tray-menu' || label === 'reminder') {
   document.body.classList.add('is-widget')
 }
 
-const RootComponent = label === 'widget' ? Widget : label === 'tray-menu' ? TrayMenu : App
+const RootComponent =
+  label === 'widget'
+    ? Widget
+    : label === 'tray-menu'
+      ? TrayMenu
+      : label === 'reminder'
+        ? ReminderPopup
+        : App
 
 createApp(RootComponent).use(createPinia()).mount('#app')

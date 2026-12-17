@@ -244,6 +244,7 @@ pub fn run() {
                 eprintln!("register global shortcuts failed: {e}");
             }
             widget::restore(app.handle());
+            reminders::ensure_popup_window(app.handle());
             let handle = app.handle().clone();
             std::thread::spawn(move || reminders::start_scanner(handle));
             Ok(())
@@ -273,6 +274,9 @@ pub fn run() {
             commands::sync_set_enabled,
             commands::tray_summary,
             commands::tray_action,
+            commands::reminder_current,
+            commands::reminder_popup_show,
+            commands::reminder_dismiss,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

@@ -7,7 +7,7 @@ pub const TOGGLE_SHORTCUT: &str = "CommandOrControl+Shift+Space";
 pub const NEW_TODO_SHORTCUT: &str = "CommandOrControl+Alt+T";
 pub const NEW_NOTE_SHORTCUT: &str = "CommandOrControl+Alt+N";
 
-fn quick_new(app: &AppHandle, kind: &str) {
+pub fn quick_new(app: &AppHandle, kind: &str) {
     tray::show_main(app);
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let _ = app.emit(

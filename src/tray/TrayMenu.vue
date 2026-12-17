@@ -4,6 +4,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { api } from '../api'
 import type { TraySummary } from '../types'
 
+const mod = navigator.userAgent.includes('Mac') ? '⌘' : 'Ctrl'
 const summary = ref<TraySummary>({
   todo_done: 0,
   todo_total: 0,
@@ -51,8 +52,18 @@ onUnmounted(() => {
         <span class="num">{{ summary.note_total }}</span>
       </button>
       <div class="tm-sep"></div>
-      <button type="button" class="tm-item" @click="act('quick_add')">快速新建</button>
-      <button type="button" class="tm-item" @click="act('toggle_main')">显示/隐藏主窗口</button>
+      <button type="button" class="tm-item" @click="act('new_todo')">
+        <span class="label">新增待办</span>
+        <span class="kbd">{{ mod }}+Alt+T</span>
+      </button>
+      <button type="button" class="tm-item" @click="act('new_note')">
+        <span class="label">新增备注</span>
+        <span class="kbd">{{ mod }}+Alt+N</span>
+      </button>
+      <button type="button" class="tm-item" @click="act('toggle_main')">
+        <span class="label">显示/隐藏主窗口</span>
+        <span class="kbd">{{ mod }}+Shift+Space</span>
+      </button>
       <button type="button" class="tm-item" @click="act('toggle_widget')">
         <span class="label">显示桌面挂件</span>
         <span class="check" :class="{ on: summary.widget_visible }">{{ summary.widget_visible ? '✓' : '' }}</span>
@@ -112,6 +123,11 @@ onUnmounted(() => {
   color: var(--muted);
   font-weight: 600;
   font-size: 12px;
+}
+.tm-item .kbd {
+  color: #b3ac9d;
+  font-size: 11px;
+  white-space: nowrap;
 }
 .dot {
   width: 8px;

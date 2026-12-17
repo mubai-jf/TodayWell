@@ -316,6 +316,24 @@ pub fn sync_set_enabled(
 
 
 #[tauri::command]
+pub fn reminder_current() -> Result<Value, String> {
+    Ok(crate::reminders::current_payload()
+        .unwrap_or_else(|| serde_json::json!({ "headline": "", "items": [] })))
+}
+
+#[tauri::command]
+pub fn reminder_popup_show(app: AppHandle, height: f64) -> Result<(), String> {
+    crate::reminders::show_popup(&app, height);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn reminder_dismiss(app: AppHandle) -> Result<(), String> {
+    crate::reminders::dismiss_popup(&app);
+    Ok(())
+}
+
+#[tauri::command]
 pub fn tray_summary(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     let today = chrono::Local::now().format("%Y-%m-%d").to_string();
     let (done, total, notes, widget_visible) = {
@@ -349,6 +367,8 @@ pub fn tray_action(app: AppHandle, action: String) -> Result<(), String> {
                 serde_json::json!({ "date": today, "kind": "todo" }),
             );
         }
+        "new_todo" => crate::shortcuts::quick_new(&app, "todo"),
+        "new_note" => crate::shortcuts::quick_new(&app, "note"),
         "toggle_main" => crate::tray::toggle_main(&app),
         "toggle_widget" => {
             crate::widget::toggle(&app);

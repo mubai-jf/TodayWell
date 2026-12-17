@@ -5,13 +5,36 @@ use rusqlite::{params, Connection};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 use tauri_plugin_notification::NotificationExt;
 
 pub const SCAN_INTERVAL_MS: u64 = 30_000;
 pub const CATCH_UP_WINDOW_MS: i64 = 24 * 60 * 60 * 1000;
 
+const POPUP_LABEL: &str = "reminder";
+const POPUP_W: f64 = 344.0;
+const POPUP_H: f64 = 236.0;
+
+const REMINDER_HEADLINES: &[&str] = &[
+    "叮咚～到时间啦",
+    "嗨，到点啦",
+    "小提醒到啦",
+    "时间到，记得看看哦",
+    "叮铃铃～该做这件事啦",
+];
+
+fn pick_headline() -> &'static str {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.subsec_nanos() as usize)
+        .unwrap_or(0);
+    REMINDER_HEADLINES[nanos % REMINDER_HEADLINES.len()]
+}
+
 static WAKE_GEN: AtomicU64 = AtomicU64::new(0);
+static PENDING: Mutex<Option<serde_json::Value>> = Mutex::new(None);
 
 fn waker() -> &'static (Mutex<()>, Condvar) {
     static WAKER: OnceLock<(Mutex<()>, Condvar)> = OnceLock::new();
@@ -62,20 +85,72 @@ pub fn scan_once(conn: &Connection, now_ms: i64) -> Result<Vec<Entry>, String> {
     Ok(due)
 }
 
+pub fn ensure_popup_window(app: &AppHandle) {
+    if app.get_webview_window(POPUP_LABEL).is_some() {
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, POPUP_LABEL, WebviewUrl::App("index.html".into()))
+        .title("今日事提醒")
+        .inner_size(POPUP_W, POPUP_H)
+        .resizable(false)
+        .decorations(false)
+        .transparent(true)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .shadow(false)
+        .visible(false)
+        .accept_first_mouse(true)
+        .build();
+}
+
+fn place_popup(app: &AppHandle, win: &WebviewWindow, logical_height: f64) {
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|c| app.monitor_from_point(c.x, c.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    let Some(m) = monitor else { return };
+    let scale = m.scale_factor();
+    let w = POPUP_W * scale;
+    let h = logical_height * scale;
+    let mp = m.position();
+    let ms = m.size();
+    let margin = 16.0 * scale;
+    let taskbar = 48.0 * scale;
+    // 主屏（或光标所在屏）右下角、任务栏上方
+    let x = (mp.x as f64 + ms.width as f64 - w - margin).max(mp.x as f64 + margin);
+    let y = (mp.y as f64 + ms.height as f64 - h - taskbar - margin).max(mp.y as f64 + margin);
+    let _ = win.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+}
+
+pub fn show_popup(app: &AppHandle, logical_height: f64) {
+    let height = logical_height.clamp(120.0, 400.0);
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(win) = handle.get_webview_window(POPUP_LABEL) {
+            let _ = win.set_size(tauri::LogicalSize::new(POPUP_W, height));
+            place_popup(&handle, &win, height);
+            let _ = win.show();
+        }
+    });
+}
+
+pub fn current_payload() -> Option<serde_json::Value> {
+    PENDING.lock().ok().and_then(|g| g.clone())
+}
+
+pub fn dismiss_popup(app: &AppHandle) {
+    if let Ok(mut guard) = PENDING.lock() {
+        *guard = None;
+    }
+    if let Some(win) = app.get_webview_window(POPUP_LABEL) {
+        let _ = win.hide();
+    }
+}
+
 pub fn notify_due(app: &AppHandle, due: &[Entry]) {
     if due.is_empty() {
         return;
-    }
-    let notifier = app.notification();
-    if due.len() == 1 {
-        let e = &due[0];
-        let _ = notifier.builder().title("今日事提醒").body(&e.title).show();
-    } else {
-        let _ = notifier
-            .builder()
-            .title("今日事提醒")
-            .body(&format!("有 {} 条错过的提醒", due.len()))
-            .show();
     }
     let items: Vec<serde_json::Value> = due
         .iter()
@@ -88,7 +163,27 @@ pub fn notify_due(app: &AppHandle, due: &[Entry]) {
             })
         })
         .collect();
-    let _ = app.emit("reminder:fired", serde_json::json!({ "items": items }));
+    let payload = serde_json::json!({
+        "headline": pick_headline(),
+        "items": items,
+    });
+    if let Ok(mut guard) = PENDING.lock() {
+        *guard = Some(payload.clone());
+    }
+    if app.get_webview_window(POPUP_LABEL).is_none() {
+        let notifier = app.notification();
+        if due.len() == 1 {
+            let e = &due[0];
+            let _ = notifier.builder().title("今日事提醒").body(&e.title).show();
+        } else {
+            let _ = notifier
+                .builder()
+                .title("今日事提醒")
+                .body(&format!("有 {} 条错过的提醒", due.len()))
+                .show();
+        }
+    }
+    let _ = app.emit("reminder:fired", payload);
     let _ = app.emit("entries:changed", ());
 }
 

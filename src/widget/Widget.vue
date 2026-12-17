@@ -7,6 +7,7 @@ import { api } from '../api'
 import type { Entry } from '../types'
 import { nowTimeStr, todayStr } from '../lib/date'
 import { overdueSourceLabel, reminderLabel } from '../lib/todos'
+import EntryContextMenu from '../components/EntryContextMenu.vue'
 
 const today = ref(todayStr())
 const dayEntries = ref<Entry[]>([])
@@ -274,7 +275,7 @@ function onDocContextMenu(e: MouseEvent) {
   e.preventDefault()
   const target = e.target as Element | null
   if (ctxMenu.value && target && target.closest && target.closest('.ctx-menu')) return
-  const x = Math.max(8, Math.min(e.clientX, window.innerWidth - 148))
+  const x = Math.max(8, Math.min(e.clientX, window.innerWidth - 158))
   const y = Math.max(8, Math.min(e.clientY, window.innerHeight - 96))
   ctxMenu.value = { x, y }
 }
@@ -562,17 +563,13 @@ function startResize(e: PointerEvent) {
       @pointerdown="startResize"
     ></div>
     <Teleport to="body">
-      <template v-if="ctxMenu">
-        <div class="ctx-mask" @pointerdown="closeCtxMenu"></div>
-        <div class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }">
-          <button type="button" class="ctx-item" @click="startAdd('todo')">
-            <span class="ctx-dot todo"></span>新增待办
-          </button>
-          <button type="button" class="ctx-item" @click="startAdd('note')">
-            <span class="ctx-dot note"></span>新增备注
-          </button>
-        </div>
-      </template>
+      <EntryContextMenu
+        v-if="ctxMenu"
+        :x="ctxMenu.x"
+        :y="ctxMenu.y"
+        @close="closeCtxMenu"
+        @select="startAdd"
+      />
     </Teleport>
   </div>
 </template>
@@ -863,54 +860,6 @@ function startResize(e: PointerEvent) {
 .quick-input:focus {
   border-color: var(--mint-deep);
 }
-.ctx-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 88;
-}
-.ctx-menu {
-  position: fixed;
-  z-index: 89;
-  width: 140px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.ctx-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: none;
-  background: transparent;
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--ink);
-  cursor: pointer;
-  text-align: left;
-}
-.ctx-item:hover {
-  background: #f4faf6;
-}
-.ctx-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-}
-.ctx-dot.todo {
-  background: #7fa650;
-}
-.ctx-dot.note {
-  background: #f29b4b;
-}
-
 .body.editing,
 .wnote.editing {
   cursor: default;

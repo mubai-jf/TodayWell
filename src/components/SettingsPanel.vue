@@ -13,6 +13,7 @@ const isWindows =
 
 const account = accountState
 const authOpen = ref(false)
+const shortcutsOpen = ref(false)
 const authMode = ref<'login' | 'register'>('login')
 const authPhone = ref('')
 const authPassword = ref('')
@@ -349,18 +350,71 @@ async function confirmImportBackup() {
           @click="toggleWidget"
         ></button>
       </div>
+      <div class="srow">
+        <span>快捷键</span>
+        <button type="button" class="pill ghost shortcuts-btn" @click="shortcutsOpen = true">
+          查看
+        </button>
+      </div>
       <div class="sbtns">
         <button type="button" class="pill mint" :disabled="busy" @click="exportBackup">导出备份</button>
         <button type="button" class="pill ghost" :disabled="busy" @click="importBackup">导入备份</button>
       </div>
       <p class="hint">备份包含条目、等级经验与当前称号；导入不会重复发放经验。</p>
       <p v-if="message" class="message">{{ message }}</p>
-      <div class="shortcuts-hint">
-        <div>显示/隐藏主界面：⌘/Ctrl+Shift+Space</div>
-        <div>快速新建待办：⌘/Ctrl+Alt+T</div>
-        <div>快速新建备注：⌘/Ctrl+Alt+N</div>
-      </div>
       <p class="footer-line">今日事 TodayWell v{{ appVersion }} · 作者：mubai-jf</p>
+    </div>
+
+    <div v-if="shortcutsOpen" class="auth-mask" @click.self="shortcutsOpen = false">
+      <div class="auth-card shortcuts-card">
+        <div class="head-row">
+          <h3>快捷键</h3>
+          <button type="button" class="pill ghost close-btn" @click="shortcutsOpen = false">
+            关闭
+          </button>
+        </div>
+        <p class="sc-group">全局</p>
+        <ul class="sc-list">
+          <li>
+            <span>显示/隐藏主界面</span>
+            <span class="sc-keys">⌘/Ctrl+Shift+Space</span>
+          </li>
+          <li>
+            <span>快速新建待办</span>
+            <span class="sc-keys">⌘/Ctrl+Alt+T</span>
+          </li>
+          <li>
+            <span>快速新建备注</span>
+            <span class="sc-keys">⌘/Ctrl+Alt+N</span>
+          </li>
+        </ul>
+        <p class="sc-group">编辑待办 / 备注时</p>
+        <ul class="sc-list">
+          <li>
+            <span>换行</span>
+            <span class="sc-keys">Enter</span>
+          </li>
+          <li>
+            <span>保存</span>
+            <span class="sc-keys">Shift+Enter / ⌘/Ctrl+Enter</span>
+          </li>
+          <li>
+            <span>取消</span>
+            <span class="sc-keys">Esc</span>
+          </li>
+        </ul>
+        <p class="sc-group">桌面挂件快捷新增</p>
+        <ul class="sc-list">
+          <li>
+            <span>保存新增</span>
+            <span class="sc-keys">Enter</span>
+          </li>
+          <li>
+            <span>取消</span>
+            <span class="sc-keys">Esc</span>
+          </li>
+        </ul>
+      </div>
     </div>
 
     <div v-if="authOpen" class="auth-mask" @click.self="authOpen = false">
@@ -408,7 +462,7 @@ async function confirmImportBackup() {
           </template>
         </div>
         <p class="hint">
-          当前为本地账号，云端同步待服务端接入后生效；密码仅以加盐哈希保存在本机。
+          云端同步还在打磨中，暂时开不了哦～账号密码仅保存在本机。
         </p>
       </div>
     </div>
@@ -588,12 +642,50 @@ h3 {
   padding: 4px 12px;
   font-size: 12px;
 }
-.shortcuts-hint {
-  margin: 10px 0 0;
+.shortcuts-btn {
+  padding: 4px 12px;
+  font-size: 12px;
+}
+.shortcuts-card {
+  width: 340px;
+}
+.shortcuts-card .head-row {
+  margin-bottom: 10px;
+}
+.sc-group {
+  margin: 10px 0 4px;
   font-size: 11px;
-  line-height: 1.7;
-  color: #b3ac9d;
-  text-align: center;
+  color: var(--muted);
+}
+.sc-group:first-of-type {
+  margin-top: 0;
+}
+.sc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sc-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px dashed #f3eee4;
+  font-size: 12px;
+  color: var(--ink);
+}
+.sc-list li:last-child {
+  border-bottom: none;
+}
+.sc-keys {
+  font-size: 11px;
+  color: #8d8a80;
+  background: #fffaf1;
+  border: 1px solid #f2ece0;
+  border-radius: 6px;
+  padding: 2px 6px;
+  white-space: nowrap;
 }
 .footer-line {
   margin: 8px 0 0;

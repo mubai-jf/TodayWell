@@ -5,7 +5,7 @@ import { useProfileStore } from './stores/profile'
 import { todayStr } from './lib/date'
 import { dailyQuote } from './lib/quotes'
 import { loadAccountState } from './lib/account'
-import { api, type ReminderFiredPayload } from './api'
+import { api } from './api'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import CalendarView from './views/CalendarView.vue'
@@ -58,8 +58,6 @@ const showTitles = ref(false)
 const showSettings = ref(false)
 const showYear = ref(false)
 const showMonth = ref(false)
-const reminderAlert = ref<ReminderFiredPayload | null>(null)
-let unlistenReminder: UnlistenFn | undefined
 const panelCollapsed = ref(
   typeof localStorage !== 'undefined' && localStorage.getItem('tw-panel-collapsed') === '1',
 )
@@ -225,13 +223,6 @@ onMounted(() => {
   void store.init()
   void profileStore.init()
   void loadAccountState()
-  void api.reminders
-    .onFired((payload) => {
-      reminderAlert.value = payload
-    })
-    .then((fn) => {
-      unlistenReminder = fn
-    })
   window.addEventListener('resize', onWindowResize)
   if (isWindows) {
     void syncMaximized()
@@ -263,7 +254,6 @@ onUnmounted(() => {
   window.removeEventListener('resize', onWindowResize)
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', onResizeEnd)
-  unlistenReminder?.()
   unlistenResize?.()
   window.removeEventListener('blur', clearWinBtnHover)
   window.removeEventListener('focus', clearWinBtnHover)
@@ -405,35 +395,6 @@ onUnmounted(() => {
 
     <TitlePanel v-if="showTitles" @close="showTitles = false" />
     <SettingsPanel v-if="showSettings" @close="showSettings = false" />
-
-    <div v-if="reminderAlert" class="reminder-card" role="alert">
-      <div class="reminder-top">
-        <span class="reminder-icon">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <path
-              d="M12 3a5.5 5.5 0 0 0-5.5 5.5v3.2L5 15h14l-1.5-3.3V8.5A5.5 5.5 0 0 0 12 3Z"
-              fill="none"
-              stroke="#c98a2e"
-              stroke-width="1.6"
-              stroke-linejoin="round"
-            />
-            <path
-              d="M10 17.5a2 2 0 0 0 4 0"
-              fill="none"
-              stroke="#c98a2e"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-            <path d="M12 1.6v1.2" stroke="#c98a2e" stroke-width="1.6" stroke-linecap="round" />
-          </svg>
-        </span>
-        <span class="reminder-head">到点提醒</span>
-      </div>
-      <ul class="reminder-list">
-        <li v-for="item in reminderAlert.items" :key="item.id">{{ item.title }}</li>
-      </ul>
-      <button type="button" class="reminder-ok" @click="reminderAlert = null">知道了</button>
-    </div>
 
     <Transition name="pop">
       <div v-if="profileStore.levelUpToast" class="levelup-toast">
@@ -718,90 +679,6 @@ onUnmounted(() => {
   text-align: center;
   min-width: 300px;
   z-index: 70;
-}
-.reminder-card {
-  position: fixed;
-  top: 74px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 320px;
-  max-width: calc(100vw - 48px);
-  background: #fffdf9;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  box-shadow: 0 18px 40px rgba(120, 100, 60, 0.16), 0 2px 6px rgba(120, 100, 60, 0.06);
-  padding: 16px 20px 18px;
-  text-align: center;
-  z-index: 80;
-  animation: reminder-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
-}
-@keyframes reminder-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -10px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
-  }
-}
-.reminder-top {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  margin-bottom: 10px;
-}
-.reminder-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #fff3dd;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.reminder-head {
-  font-size: var(--fs-small);
-  font-weight: 700;
-  color: #a8732a;
-  letter-spacing: 1px;
-}
-.reminder-list {
-  list-style: none;
-  margin: 0 0 14px;
-  padding: 0;
-  max-height: 180px;
-  overflow-y: auto;
-}
-.reminder-list li {
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 1.6;
-  padding: 4px 10px;
-  word-break: break-word;
-  background: #fffaf1;
-  border-radius: 10px;
-  margin-bottom: 6px;
-}
-.reminder-list li:last-child {
-  margin-bottom: 0;
-}
-.reminder-ok {
-  background: var(--mint);
-  color: var(--mint-ink);
-  border: none;
-  border-radius: 999px;
-  padding: 7px 28px;
-  font-family: inherit;
-  font-size: var(--fs-small);
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter 0.15s;
-}
-.reminder-ok:hover {
-  filter: brightness(0.97);
 }
 .levelup-toast b {
   font-size: 16px;

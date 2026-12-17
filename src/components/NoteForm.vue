@@ -10,10 +10,22 @@ const emit = defineEmits<{
   (e: 'saved', info: { entry: Entry; created: boolean }): void
 }>()
 const store = useEntriesStore()
+const modKey = navigator.userAgent.includes('Mac') ? '⌘' : 'Ctrl'
 
 const content = ref(props.entry?.content ?? '')
 const error = ref('')
 const contentEl = ref<HTMLTextAreaElement | null>(null)
+
+function onContentKeydown(e: KeyboardEvent) {
+  if (e.isComposing || e.repeat) return
+  if (e.key === 'Enter' && (e.shiftKey || e.metaKey || e.ctrlKey)) {
+    e.preventDefault()
+    void save()
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    emit('close')
+  }
+}
 
 onMounted(() => {
   contentEl.value?.focus()
@@ -59,7 +71,12 @@ async function confirmRemove() {
 <template>
   <div class="modal-mask" @click.self="emit('close')">
     <div class="modal-card">
-      <h3>{{ entry ? '编辑备注' : '新建备注' }}</h3>
+      <div class="head-row">
+        <h3>{{ entry ? '编辑备注' : '新建备注' }}</h3>
+        <span class="save-hint">
+          <kbd>Shift+Enter</kbd> / <kbd>{{ modKey }}+Enter</kbd> 保存
+        </span>
+      </div>
       <label class="field">
         <span class="field-label-row">
           <span>内容</span>
@@ -71,6 +88,7 @@ async function confirmRemove() {
           class="input textarea"
           maxlength="2000"
           placeholder="记一点随想…"
+          @keydown="onContentKeydown"
         ></textarea>
       </label>
       <p v-if="error" class="error">{{ error }}</p>
@@ -110,6 +128,33 @@ async function confirmRemove() {
   border-radius: 16px;
   box-shadow: var(--shadow);
   padding: 18px 20px;
+}
+.head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.head-row h3 {
+  margin: 0;
+}
+.save-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #b3ac9d;
+  white-space: nowrap;
+}
+.save-hint kbd {
+  font-family: inherit;
+  font-size: 10px;
+  color: #8d8a80;
+  background: #fffaf1;
+  border: 1px solid #f2ece0;
+  border-radius: 5px;
+  padding: 1px 5px;
 }
 h3 {
   font-size: 15px;

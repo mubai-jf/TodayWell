@@ -5,7 +5,8 @@
   "windows": [
     "main",
     "widget",
-    "tray-menu"
+    "tray-menu",
+    "reminder"
   ],
   "permissions": [
     "core:default",

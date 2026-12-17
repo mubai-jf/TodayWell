@@ -9,6 +9,7 @@ import { overdueSourceLabel, reminderLabel } from '../lib/todos'
 import { randomEncourage, restDayEncourage } from '../lib/quotes'
 import TodoForm from '../components/TodoForm.vue'
 import NoteForm from '../components/NoteForm.vue'
+import EntryContextMenu from '../components/EntryContextMenu.vue'
 
 const store = useEntriesStore()
 const emit = defineEmits<{ (e: 'collapse'): void }>()
@@ -65,6 +66,34 @@ function openNewNote() {
 function openEditNote(e: Entry) {
   editingNote.value = e
   noteModal.value = true
+}
+
+const ctxMenu = ref<{ x: number; y: number } | null>(null)
+
+function openCtxMenu(e: MouseEvent) {
+  const target = e.target as HTMLElement | null
+  if (
+    todoModal.value ||
+    noteModal.value ||
+    target?.closest('input, textarea, [contenteditable="true"], .ctx-menu, .ctx-mask')
+  ) {
+    return
+  }
+  e.preventDefault()
+  ctxMenu.value = {
+    x: Math.max(8, Math.min(e.clientX, window.innerWidth - 158)),
+    y: Math.max(8, Math.min(e.clientY, window.innerHeight - 96)),
+  }
+}
+
+function closeCtxMenu() {
+  ctxMenu.value = null
+}
+
+function createFromMenu(kind: 'todo' | 'note') {
+  ctxMenu.value = null
+  if (kind === 'todo') openNewTodo()
+  else openNewNote()
 }
 type GroupKey = 'overdue' | 'todo' | 'done' | 'note'
 const GROUP_COLLAPSED_KEY = 'tw-day-groups-collapsed'
@@ -197,7 +226,7 @@ async function toggleDone(e: Entry) {
 </script>
 
 <template>
-  <aside class="day-panel card">
+  <aside class="day-panel card" @contextmenu="openCtxMenu">
     <header class="panel-head">
       <h3>
         {{ dateTitle }}
@@ -323,6 +352,14 @@ async function toggleDone(e: Entry) {
     <Transition name="pop">
       <span v-if="encourage" class="encourage-pop">{{ encourage }}</span>
     </Transition>
+
+    <EntryContextMenu
+      v-if="ctxMenu"
+      :x="ctxMenu.x"
+      :y="ctxMenu.y"
+      @close="closeCtxMenu"
+      @select="createFromMenu"
+    />
 
     <TodoForm
       v-if="todoModal"

@@ -7,6 +7,7 @@ import { lunarLabel } from '../lib/lunar'
 import { doneIcon } from '../lib/prefs'
 import { pad2, shiftMonth } from '../lib/date'
 import { api } from '../api'
+import EntryContextMenu from '../components/EntryContextMenu.vue'
 
 const store = useEntriesStore()
 const isWindows =
@@ -238,8 +239,8 @@ function openCtxMenu(e: MouseEvent, key: string, inMonth: boolean) {
   e.preventDefault()
   e.stopPropagation()
   if (!inMonth) return
-  const width = 140
-  const height = 96
+  const width = 150
+  const height = 88
   const x = Math.max(8, Math.min(e.clientX, window.innerWidth - width - 8))
   const y = Math.max(8, Math.min(e.clientY, window.innerHeight - height - 8))
   ctxMenu.value = { key, x, y }
@@ -369,17 +370,13 @@ function createFromMenu(kind: 'todo' | 'note') {
       <span><i class="lg lg-note"></i>备注</span>
     </div>
 
-    <template v-if="ctxMenu">
-      <div class="ctx-mask" @click="closeCtxMenu" @contextmenu.prevent="closeCtxMenu"></div>
-      <div class="ctx-menu" :style="{ left: ctxMenu.x + 'px', top: ctxMenu.y + 'px' }">
-        <button type="button" class="ctx-item" @click="createFromMenu('todo')">
-          <span class="ctx-dot todo"></span>新增待办
-        </button>
-        <button type="button" class="ctx-item" @click="createFromMenu('note')">
-          <span class="ctx-dot note"></span>新增备注
-        </button>
-      </div>
-    </template>
+    <EntryContextMenu
+      v-if="ctxMenu"
+      :x="ctxMenu.x"
+      :y="ctxMenu.y"
+      @close="closeCtxMenu"
+      @select="createFromMenu"
+    />
   </div>
 </template>
 
@@ -637,53 +634,6 @@ function createFromMenu(kind: 'todo' | 'note') {
 .lg-note {
   background: #f29b4b;
   border-radius: 50%;
-}
-.ctx-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 88;
-}
-.ctx-menu {
-  position: fixed;
-  z-index: 89;
-  width: 140px;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--shadow);
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.ctx-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: none;
-  background: transparent;
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-family: inherit;
-  font-size: var(--fs-small);
-  color: var(--ink);
-  cursor: pointer;
-  text-align: left;
-}
-.ctx-item:hover {
-  background: #f4faf6;
-}
-.ctx-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-}
-.ctx-dot.todo {
-  background: #7fa650;
-}
-.ctx-dot.note {
-  background: #f29b4b;
 }
 .src {
   margin-left: auto;

@@ -13,6 +13,7 @@ const emit = defineEmits<{
   (e: 'saved', info: { entry: Entry; created: boolean }): void
 }>()
 const store = useEntriesStore()
+const modKey = navigator.userAgent.includes('Mac') ? '⌘' : 'Ctrl'
 
 function defaultReminderMs(dateStr: string): number {
   const [y, m, d] = dateStr.split('-').map(Number)
@@ -47,6 +48,17 @@ const error = ref('')
 const reminderTouched = ref(false)
 const titleEl = ref<HTMLTextAreaElement | null>(null)
 
+function onTitleKeydown(e: KeyboardEvent) {
+  if (e.isComposing || e.repeat) return
+  if (e.key === 'Enter' && (e.shiftKey || e.metaKey || e.ctrlKey)) {
+    e.preventDefault()
+    void save()
+  } else if (e.key === 'Escape') {
+    e.preventDefault()
+    emit('close')
+  }
+}
+
 onMounted(() => {
   titleEl.value?.focus()
 })
@@ -75,7 +87,7 @@ function toggleReminder() {
 async function save() {
   const t = title.value.trim()
   if (!t) {
-    error.value = '请填写待办标题'
+    error.value = '请填写待办内容'
     return
   }
   if (!date.value) {
@@ -144,10 +156,15 @@ async function confirmRemove() {
 <template>
   <div class="modal-mask" @click.self="emit('close')">
     <div class="modal-card">
-      <h3>{{ entry ? '编辑待办' : '新建待办' }}</h3>
+      <div class="head-row">
+        <h3>{{ entry ? '编辑待办' : '新建待办' }}</h3>
+        <span class="save-hint">
+          <kbd>Shift+Enter</kbd> / <kbd>{{ modKey }}+Enter</kbd> 保存
+        </span>
+      </div>
       <label class="field">
         <span class="field-label-row">
-          <span>标题</span>
+          <span>内容</span>
           <span class="char-count">{{ title.length }}/200</span>
         </span>
         <textarea
@@ -156,6 +173,7 @@ async function confirmRemove() {
           class="input title-area"
           maxlength="200"
           placeholder="要做什么？"
+          @keydown="onTitleKeydown"
         ></textarea>
       </label>
       <div class="row2">
@@ -232,6 +250,33 @@ async function confirmRemove() {
   border-radius: 16px;
   box-shadow: var(--shadow);
   padding: 18px 20px;
+}
+.head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.head-row h3 {
+  margin: 0;
+}
+.save-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #b3ac9d;
+  white-space: nowrap;
+}
+.save-hint kbd {
+  font-family: inherit;
+  font-size: 10px;
+  color: #8d8a80;
+  background: #fffaf1;
+  border: 1px solid #f2ece0;
+  border-radius: 5px;
+  padding: 1px 5px;
 }
 h3 {
   font-size: 15px;

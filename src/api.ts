@@ -39,6 +39,7 @@ export interface ReminderFiredItem {
 }
 
 export interface ReminderFiredPayload {
+  headline: string
   items: ReminderFiredItem[]
 }
 
@@ -94,6 +95,9 @@ export const api = {
       invoke<AccountState>('sync_set_enabled', { enabled }),
   },
   reminders: {
+    current: () => invoke<ReminderFiredPayload>('reminder_current'),
+    show: (height: number) => invoke<null>('reminder_popup_show', { height }),
+    dismiss: () => invoke<null>('reminder_dismiss'),
     onFired: (cb: (p: ReminderFiredPayload) => void): Promise<UnlistenFn> =>
       listen<ReminderFiredPayload>('reminder:fired', (e) => cb(e.payload)),
   },
