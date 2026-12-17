@@ -227,3 +227,15 @@ button {
   border-radius: 16px;
   box-shadow: var(--shadow);
 }
+
+/* macOS 下禁止普通文字被双击选中触发系统查词/右键菜单，输入框保持可选 */
+body.is-mac {
+  -webkit-user-select: none;
+  user-select: none;
+}
+body.is-mac input,
+body.is-mac textarea,
+body.is-mac [contenteditable='true'] {
+  -webkit-user-select: text;
+  user-select: text;
+}

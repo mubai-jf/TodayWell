@@ -6,11 +6,14 @@ import Widget from './widget/Widget.vue'
 import TrayMenu from './tray/TrayMenu.vue'
 import './styles/theme.css'
 
-if (navigator.userAgent.includes('Mac')) {
+const isMac = navigator.userAgent.includes('Mac')
+if (isMac) {
   document.body.classList.add('is-mac')
 }
 if (navigator.userAgent.includes('Windows')) {
   document.body.classList.add('is-windows')
+}
+if (isMac || navigator.userAgent.includes('Windows')) {
   document.addEventListener('contextmenu', (e) => {
     const target = e.target as HTMLElement | null
     if (target?.closest('input, textarea, [contenteditable="true"]')) return
