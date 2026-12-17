@@ -189,6 +189,11 @@ pub fn run() {
                 quitting: std::sync::atomic::AtomicBool::new(false),
             });
             if let Some(w) = app.get_webview_window("main") {
+                #[cfg(target_os = "macos")]
+                {
+                    let _ = w.set_resizable(false);
+                    let _ = w.set_maximizable(false);
+                }
                 #[cfg(windows)]
                 {
                     let _ = w.set_shadow(false);
