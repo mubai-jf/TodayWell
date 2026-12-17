@@ -244,6 +244,8 @@ pub fn run() {
                 eprintln!("register global shortcuts failed: {e}");
             }
             widget::restore(app.handle());
+            // macOS 沿用系统通知提醒，不创建自绘弹窗窗口
+            #[cfg(not(target_os = "macos"))]
             reminders::ensure_popup_window(app.handle());
             let handle = app.handle().clone();
             std::thread::spawn(move || reminders::start_scanner(handle));
