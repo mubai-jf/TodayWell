@@ -176,7 +176,7 @@ pub fn autostart_set(app: AppHandle, enabled: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn backup_export(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+pub async fn backup_export(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     use tauri_plugin_dialog::DialogExt;
     let file_name = format!(
         "todaywell-backup-{}.json",
@@ -200,7 +200,7 @@ pub fn backup_export(app: AppHandle, state: State<'_, AppState>) -> Result<Value
 }
 
 #[tauri::command]
-pub fn backup_import(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+pub async fn backup_import(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     use tauri_plugin_dialog::DialogExt;
     let chosen = app
         .dialog()
