@@ -191,8 +191,11 @@ pub fn run() {
             if let Some(w) = app.get_webview_window("main") {
                 #[cfg(target_os = "macos")]
                 {
-                    let _ = w.set_resizable(false);
-                    let _ = w.set_maximizable(false);
+                    let _ = w.set_resizable(true);
+                    let _ = w.set_maximizable(true);
+                    let _ = w.set_min_size(Some(tauri::LogicalSize::new(1000.0, 680.0)));
+                    let _ = w.set_size(tauri::LogicalSize::new(1000.0, 680.0));
+                    let _ = w.center();
                 }
                 #[cfg(windows)]
                 {
