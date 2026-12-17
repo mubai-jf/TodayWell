@@ -268,6 +268,7 @@ pub fn run() {
             commands::profile_get,
             commands::profile_set_title,
             commands::widget_set_visible,
+            commands::widget_pointer_inside,
             commands::widget_open_main,
             commands::account_state,
             commands::account_register,

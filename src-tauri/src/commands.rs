@@ -257,6 +257,19 @@ pub fn widget_set_visible(app: AppHandle, visible: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn widget_pointer_inside(app: AppHandle) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        crate::widget::pointer_inside(&app)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = app;
+        false
+    }
+}
+
+#[tauri::command]
 pub fn widget_open_main(
     app: AppHandle,
     entry_id: Option<String>,

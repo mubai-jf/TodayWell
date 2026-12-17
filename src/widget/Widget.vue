@@ -9,6 +9,8 @@ import { nowTimeStr, todayStr } from '../lib/date'
 import { overdueSourceLabel, reminderLabel } from '../lib/todos'
 import EntryContextMenu from '../components/EntryContextMenu.vue'
 
+const isMac = navigator.userAgent.includes('Mac')
+
 const today = ref(todayStr())
 const dayEntries = ref<Entry[]>([])
 const overdue = ref<Entry[]>([])
@@ -164,6 +166,7 @@ function persistCollapsed(collapsed: boolean) {
 }
 
 function toggleWidgetCollapsed() {
+  hoverArmed = false
   if (widgetCollapsed.value) {
     widgetCollapsed.value = false
     hoverExpanded.value = false
@@ -176,22 +179,67 @@ function toggleWidgetCollapsed() {
     persistCollapsed(true)
     void applyWidgetLayout(true)
   }
+  syncHoverPoll()
 }
 
 function onWidgetHoverEnter() {
+  if (isMac) return
   if (!widgetCollapsed.value || hoverExpanded.value) return
   hoverExpanded.value = true
   void applyWidgetLayout(false)
 }
 
 function onWidgetHoverLeave() {
+  if (isMac) return
   if (!hoverExpanded.value) return
   if (ctxMenu.value || addingKind.value || editingId.value) return
   hoverExpanded.value = false
   void applyWidgetLayout(true)
 }
 
+let hoverPoll: number | undefined
+let hoverArmed = false
+
+async function pollHover() {
+  if (document.hidden) return
+  let inside = false
+  try {
+    inside = await api.widget.pointerInside()
+  } catch {
+    return
+  }
+  if (!inside) {
+    hoverArmed = true
+    if (!hoverExpanded.value) return
+    if (ctxMenu.value || addingKind.value || editingId.value) return
+    hoverExpanded.value = false
+    void applyWidgetLayout(true)
+    return
+  }
+  if (!hoverArmed || hoverExpanded.value || !widgetCollapsed.value) return
+  hoverExpanded.value = true
+  void applyWidgetLayout(false)
+}
+
+function syncHoverPoll() {
+  if (!isMac) return
+  const need = widgetCollapsed.value && !document.hidden
+  if (need && hoverPoll === undefined) {
+    hoverPoll = window.setInterval(() => {
+      void pollHover()
+    }, 120)
+  } else if (!need && hoverPoll !== undefined) {
+    window.clearInterval(hoverPoll)
+    hoverPoll = undefined
+  }
+}
+
+function onVisibilityChange() {
+  syncHoverPoll()
+}
+
 function onDocMouseLeave() {
+  if (isMac) return
   if (!ctxMenu.value) return
   ctxMenu.value = null
   if (hoverExpanded.value) {
@@ -208,7 +256,9 @@ onMounted(async () => {
   document.addEventListener('contextmenu', onDocContextMenu)
   document.documentElement.addEventListener('mouseleave', onDocMouseLeave)
   document.addEventListener('mouseout', onDocMouseOut)
+  document.addEventListener('visibilitychange', onVisibilityChange)
   if (widgetCollapsed.value) void applyWidgetLayout(true)
+  syncHoverPoll()
   await load()
   unlisten = await api.entries.onChanged(() => {
     void load()
@@ -222,6 +272,8 @@ onUnmounted(() => {
   document.removeEventListener('contextmenu', onDocContextMenu)
   document.documentElement.removeEventListener('mouseleave', onDocMouseLeave)
   document.removeEventListener('mouseout', onDocMouseOut)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  if (hoverPoll !== undefined) window.clearInterval(hoverPoll)
   unlisten?.()
   if (timer !== undefined) window.clearInterval(timer)
   if (scrollHideTimer !== undefined) window.clearTimeout(scrollHideTimer)

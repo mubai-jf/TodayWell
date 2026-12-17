@@ -256,3 +256,23 @@ pub fn restore(app: &AppHandle) {
         }
     }
 }
+
+// macOS 上非激活窗口的 WKWebView 收不到 mouseenter/mouseleave，改由前端轮询光标是否在挂件窗口内
+#[cfg(target_os = "macos")]
+pub fn pointer_inside(app: &AppHandle) -> bool {
+    let Some(win) = app.get_webview_window("widget") else {
+        return false;
+    };
+    let Ok(ptr) = win.ns_window() else {
+        return false;
+    };
+    unsafe {
+        let ns_win = &*(ptr as *const objc2_app_kit::NSWindow);
+        let frame = ns_win.frame();
+        let mouse = objc2_app_kit::NSEvent::mouseLocation();
+        mouse.x >= frame.origin.x
+            && mouse.x <= frame.origin.x + frame.size.width
+            && mouse.y >= frame.origin.y
+            && mouse.y <= frame.origin.y + frame.size.height
+    }
+}

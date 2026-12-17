@@ -81,6 +81,7 @@ export const api = {
   },
   widget: {
     setVisible: (visible: boolean) => invoke<null>('widget_set_visible', { visible }),
+    pointerInside: () => invoke<boolean>('widget_pointer_inside'),
     openMain: (entryId?: string, date?: string) =>
       invoke<null>('widget_open_main', { entryId, date }),
   },
