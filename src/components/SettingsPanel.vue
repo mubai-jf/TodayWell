@@ -4,6 +4,7 @@ import { getVersion } from '@tauri-apps/api/app'
 import { api } from '../api'
 import { doneIcon, setDoneIcon, type DoneIcon } from '../lib/prefs'
 import { accountState, setAccountState } from '../lib/account'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 
@@ -182,8 +183,14 @@ async function exportBackup() {
   }
 }
 
-async function importBackup() {
-  if (!confirm('导入将覆盖同 id 且更新时间更新的条目，并恢复备份中的等级经验与称号，继续？')) return
+const showImportConfirm = ref(false)
+
+function importBackup() {
+  showImportConfirm.value = true
+}
+
+async function confirmImportBackup() {
+  showImportConfirm.value = false
   busy.value = true
   message.value = ''
   try {
@@ -405,6 +412,14 @@ async function importBackup() {
         </p>
       </div>
     </div>
+
+    <ConfirmDialog
+      v-if="showImportConfirm"
+      message="导入将覆盖同 id 且更新时间更新的条目，并恢复备份中的等级经验与称号，继续？"
+      confirm-text="导入"
+      @confirm="confirmImportBackup"
+      @cancel="showImportConfirm = false"
+    />
   </div>
 </template>
 

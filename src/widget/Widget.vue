@@ -185,12 +185,28 @@ function onWidgetHoverEnter() {
 
 function onWidgetHoverLeave() {
   if (!hoverExpanded.value) return
+  if (ctxMenu.value || addingKind.value || editingId.value) return
   hoverExpanded.value = false
   void applyWidgetLayout(true)
 }
 
+function onDocMouseLeave() {
+  if (!ctxMenu.value) return
+  ctxMenu.value = null
+  if (hoverExpanded.value) {
+    hoverExpanded.value = false
+    void applyWidgetLayout(true)
+  }
+}
+
+function onDocMouseOut(e: MouseEvent) {
+  if (!e.relatedTarget) onDocMouseLeave()
+}
+
 onMounted(async () => {
   document.addEventListener('contextmenu', onDocContextMenu)
+  document.documentElement.addEventListener('mouseleave', onDocMouseLeave)
+  document.addEventListener('mouseout', onDocMouseOut)
   if (widgetCollapsed.value) void applyWidgetLayout(true)
   await load()
   unlisten = await api.entries.onChanged(() => {
@@ -203,6 +219,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   document.removeEventListener('contextmenu', onDocContextMenu)
+  document.documentElement.removeEventListener('mouseleave', onDocMouseLeave)
+  document.removeEventListener('mouseout', onDocMouseOut)
   unlisten?.()
   if (timer !== undefined) window.clearInterval(timer)
   if (scrollHideTimer !== undefined) window.clearTimeout(scrollHideTimer)

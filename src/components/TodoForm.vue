@@ -5,6 +5,7 @@ import { useEntriesStore } from '../stores/entries'
 import { pad2 } from '../lib/date'
 import DatePickerField from './DatePickerField.vue'
 import TimePickerField from './TimePickerField.vue'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 const props = defineProps<{ entry?: Entry | null; date: string }>()
 const emit = defineEmits<{
@@ -125,9 +126,16 @@ async function save() {
   }
 }
 
-async function remove() {
+const showDeleteConfirm = ref(false)
+
+function remove() {
   if (!props.entry) return
-  if (!confirm('确定删除这条待办吗？')) return
+  showDeleteConfirm.value = true
+}
+
+async function confirmRemove() {
+  if (!props.entry) return
+  showDeleteConfirm.value = false
   await store.remove(props.entry.id)
   emit('close')
 }
@@ -195,6 +203,13 @@ async function remove() {
         <button type="button" class="pill p-todo" @click="save">保存</button>
       </div>
     </div>
+    <ConfirmDialog
+      v-if="showDeleteConfirm"
+      message="确定删除这条待办吗？"
+      confirm-text="删除"
+      @confirm="confirmRemove"
+      @cancel="showDeleteConfirm = false"
+    />
   </div>
 </template>
 

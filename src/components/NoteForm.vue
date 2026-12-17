@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import type { Entry } from '../types'
 import { useEntriesStore } from '../stores/entries'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 const props = defineProps<{ entry?: Entry | null; date: string }>()
 const emit = defineEmits<{
@@ -40,9 +41,16 @@ async function save() {
   }
 }
 
-async function remove() {
+const showDeleteConfirm = ref(false)
+
+function remove() {
   if (!props.entry) return
-  if (!confirm('确定删除这条备注吗？')) return
+  showDeleteConfirm.value = true
+}
+
+async function confirmRemove() {
+  if (!props.entry) return
+  showDeleteConfirm.value = false
   await store.remove(props.entry.id)
   emit('close')
 }
@@ -73,6 +81,13 @@ async function remove() {
         <button type="button" class="pill p-note" @click="save">保存</button>
       </div>
     </div>
+    <ConfirmDialog
+      v-if="showDeleteConfirm"
+      message="确定删除这条备注吗？"
+      confirm-text="删除"
+      @confirm="confirmRemove"
+      @cancel="showDeleteConfirm = false"
+    />
   </div>
 </template>
 
