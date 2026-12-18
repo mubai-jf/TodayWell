@@ -110,6 +110,16 @@ pub struct AccountState {
     pub sync_enabled: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SyncState {
+    pub enabled: bool,
+    pub syncing: bool,
+    pub last_sync_at: Option<i64>,
+    pub last_error: String,
+    pub conflicts: i64,
+    pub server_url: String,
+}
+
 
 #[cfg(test)]
 mod tests {

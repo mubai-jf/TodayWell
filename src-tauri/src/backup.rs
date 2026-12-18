@@ -64,6 +64,7 @@ fn restore_profile(conn: &Connection, profile_data: &BackupProfile) -> Result<()
     if let Some(date) = &profile_data.last_record_bonus_date {
         settings::set_string(conn, "last_record_bonus_date", date)?;
     }
+    profile::mark_dirty(conn)?;
     Ok(())
 }
 

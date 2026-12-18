@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { getVersion } from '@tauri-apps/api/app'
 import { api } from '../api'
 import { doneIcon, setDoneIcon, type DoneIcon } from '../lib/prefs'
 import { accountState, setAccountState } from '../lib/account'
+import type { SyncState } from '../types'
 import ConfirmDialog from './ConfirmDialog.vue'
 
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -17,6 +18,7 @@ const shortcutsOpen = ref(false)
 const authMode = ref<'login' | 'register'>('login')
 const authPhone = ref('')
 const authPassword = ref('')
+const authPwdVisible = ref(false)
 const authError = ref('')
 const authBusy = ref(false)
 const appVersion = ref('0.1.0')
@@ -28,12 +30,75 @@ function maskPhone(phone: string | null): string {
 
 function translateAuthError(err: unknown): string {
   const text = String(err)
-  if (text.includes('PHONE_EXISTS')) return '该手机号已注册，请直接登录'
-  if (text.includes('INVALID_CREDENTIALS')) return '手机号或密码不正确'
-  if (text.includes('INVALID_PHONE')) return '手机号格式不正确'
-  if (text.includes('INVALID_PASSWORD')) return '密码需为 6 位'
+  if (text.includes('PHONE_EXISTS') || text.includes('手机号已被注册')) {
+    return '该手机号已注册，请直接登录'
+  }
+  if (text.includes('INVALID_CREDENTIALS') || text.includes('手机号或密码不正确')) {
+    return '手机号或密码不正确'
+  }
+  if (text.includes('INVALID_PHONE') || text.includes('手机号格式不正确')) {
+    return '手机号格式不正确'
+  }
+  if (text.includes('INVALID_PASSWORD') || text.includes('6~32 位')) {
+    return '密码需为 6~32 位且不能包含空格'
+  }
   if (text.includes('NOT_LOGGED_IN')) return '请先登录'
+  if (text.includes('UNAUTHORIZED') || text.includes('账号未登录')) {
+    return '登录已过期，请重新登录'
+  }
   return text
+}
+
+const syncState = ref<SyncState | null>(null)
+const syncBusy = ref(false)
+let unlistenSync: (() => void) | null = null
+
+async function refreshSyncState() {
+  try {
+    syncState.value = await api.sync.state()
+  } catch {
+    /* 读取失败时保留上一次状态 */
+  }
+}
+
+function formatSyncTime(ms: number): string {
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  const now = new Date()
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+  return sameDay
+    ? `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+    : `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+const syncStatusText = computed(() => {
+  const s = syncState.value
+  if (!account.value.sync_enabled) return '同步已关闭'
+  if (syncBusy.value || s?.syncing) return '正在同步…'
+  if (!s) return ''
+  if (s.last_error) return `同步失败：${s.last_error}`
+  if (s.last_sync_at) return `已同步 · 上次 ${formatSyncTime(s.last_sync_at)}`
+  return '尚未同步'
+})
+
+async function syncNow() {
+  if (syncBusy.value) return
+  syncBusy.value = true
+  message.value = ''
+  try {
+    syncState.value = await api.sync.now()
+    if (syncState.value.last_error) {
+      message.value = `同步失败：${syncState.value.last_error}`
+    }
+  } catch (e) {
+    message.value = `同步失败：${translateAuthError(e)}`
+    await refreshSyncState()
+  } finally {
+    syncBusy.value = false
+  }
 }
 
 async function toggleSync() {
@@ -41,6 +106,7 @@ async function toggleSync() {
   if (account.value.sync_enabled) {
     try {
       setAccountState(await api.account.setSyncEnabled(false))
+      await refreshSyncState()
     } catch (e) {
       message.value = translateAuthError(e)
     }
@@ -49,6 +115,7 @@ async function toggleSync() {
   if (account.value.logged_in) {
     try {
       setAccountState(await api.account.setSyncEnabled(true))
+      await refreshSyncState()
     } catch (e) {
       message.value = translateAuthError(e)
     }
@@ -61,17 +128,18 @@ async function toggleSync() {
 function switchAuth(mode: 'login' | 'register') {
   authMode.value = mode
   authError.value = ''
+  authPwdVisible.value = false
 }
 
 async function submitAuth() {
   const phone = authPhone.value.trim()
   const password = authPassword.value
-  if (!/^1\d{10}$/.test(phone)) {
+  if (!/^1[3-9]\d{9}$/.test(phone)) {
     authError.value = '请输入 11 位手机号'
     return
   }
-  if (password.length !== 6) {
-    authError.value = '密码需为 6 位'
+  if (!/^\S{6,32}$/.test(password)) {
+    authError.value = '密码需为 6~32 位且不能包含空格'
     return
   }
   authBusy.value = true
@@ -84,10 +152,7 @@ async function submitAuth() {
     }
     setAccountState(await api.account.setSyncEnabled(true))
     authOpen.value = false
-    message.value =
-      authMode.value === 'register'
-        ? '注册成功，已自动登录并开启数据同步'
-        : '登录成功，已开启数据同步'
+    await Promise.all([refreshSyncState(), refreshSavedPassword()])
   } catch (e) {
     authError.value = translateAuthError(e)
   } finally {
@@ -98,9 +163,55 @@ async function submitAuth() {
 async function logout() {
   try {
     setAccountState(await api.account.logout())
-    message.value = '已退出登录'
+    savedPassword.value = ''
+    pwdShown.value = false
+    await refreshSyncState()
   } catch (e) {
     message.value = translateAuthError(e)
+  }
+}
+
+const savedPassword = ref('')
+const pwdShown = ref(false)
+
+async function refreshSavedPassword() {
+  try {
+    savedPassword.value = await api.account.savedPassword()
+  } catch {
+    savedPassword.value = ''
+  }
+  pwdShown.value = false
+}
+
+const pwdOpen = ref(false)
+const pwdNew = ref('')
+const pwdVisible = ref(false)
+const pwdError = ref('')
+const pwdBusy = ref(false)
+
+function openChangePassword() {
+  pwdNew.value = ''
+  pwdVisible.value = false
+  pwdError.value = ''
+  pwdOpen.value = true
+}
+
+async function submitChangePassword() {
+  const password = pwdNew.value
+  if (!/^\S{6,32}$/.test(password)) {
+    pwdError.value = '密码需为 6~32 位且不能包含空格'
+    return
+  }
+  pwdBusy.value = true
+  pwdError.value = ''
+  try {
+    await api.account.changePassword(password)
+    pwdOpen.value = false
+    await refreshSavedPassword()
+  } catch (e) {
+    pwdError.value = translateAuthError(e)
+  } finally {
+    pwdBusy.value = false
   }
 }
 
@@ -148,6 +259,18 @@ onMounted(async () => {
   } catch {
     /* 获取失败时保留默认版本号 */
   }
+  await Promise.all([refreshSyncState(), refreshSavedPassword()])
+  try {
+    unlistenSync = await api.sync.onChanged(() => {
+      void refreshSyncState()
+    })
+  } catch {
+    /* 忽略事件订阅失败 */
+  }
+})
+
+onUnmounted(() => {
+  unlistenSync?.()
 })
 
 async function toggleAutostart() {
@@ -176,7 +299,6 @@ async function exportBackup() {
   try {
     const res = await api.backup.export()
     if (res.canceled) return
-    message.value = `已导出到 ${res.filePath ?? ''}`
   } catch (e) {
     message.value = String(e)
   } finally {
@@ -197,7 +319,6 @@ async function confirmImportBackup() {
   try {
     const res = await api.backup.import()
     if (res.canceled) return
-    message.value = `导入完成：新增 ${res.created ?? 0}，更新 ${res.updated ?? 0}，跳过 ${res.skipped ?? 0}`
   } catch (e) {
     message.value = String(e)
   } finally {
@@ -328,6 +449,64 @@ async function confirmImportBackup() {
           ></button>
         </div>
       </div>
+      <div v-if="account.logged_in" class="sync-status">
+        <div class="sync-status-line">
+          <span class="sync-state-text">{{ syncStatusText }}</span>
+          <button
+            type="button"
+            class="pill ghost sync-now-btn"
+            :disabled="syncBusy || (syncState?.syncing ?? false)"
+            @click="syncNow"
+          >
+            {{ syncBusy || syncState?.syncing ? '同步中…' : '立即同步' }}
+          </button>
+        </div>
+        <p v-if="(syncState?.conflicts ?? 0) > 0" class="sync-sub">
+          <span
+            class="sync-conflicts"
+            title="同步冲突已采用服务端版本，本地版本保存在冲突记录中"
+          >
+            冲突 {{ syncState?.conflicts }} 条
+          </span>
+        </p>
+      </div>
+      <div v-if="account.logged_in" class="srow pwd-row">
+        <span>密码</span>
+        <div class="pwd-show">
+          <template v-if="savedPassword">
+            <span class="pwd-show-text" :class="{ masked: !pwdShown }">{{
+              pwdShown ? savedPassword : '••••••••'
+            }}</span>
+            <button
+              type="button"
+              class="pwd-eye pwd-eye-btn"
+              :title="pwdShown ? '隐藏密码' : '显示密码'"
+              :aria-label="pwdShown ? '隐藏密码' : '显示密码'"
+              @click="pwdShown = !pwdShown"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+                <circle cx="12" cy="12" r="2.8" />
+                <path v-if="!pwdShown" d="M4 4l16 16" />
+              </svg>
+            </button>
+          </template>
+          <span v-else class="pwd-show-text pwd-empty" title="重新登录或修改密码后可查看">
+            未保存
+          </span>
+          <button type="button" class="link-btn" @click="openChangePassword">修改</button>
+        </div>
+      </div>
       <div class="srow">
         <span>开机自启</span>
         <button
@@ -431,17 +610,42 @@ async function confirmImportBackup() {
             @keyup.enter="submitAuth"
           />
         </label>
-        <label class="afield">
+        <div class="afield">
           <span>密码</span>
-          <input
-            v-model="authPassword"
-            class="ainput"
-            type="password"
-            maxlength="6"
-            placeholder="6 位密码"
-            @keyup.enter="submitAuth"
-          />
-        </label>
+          <div class="pwd-wrap">
+            <input
+              v-model="authPassword"
+              class="ainput"
+              :type="authPwdVisible ? 'text' : 'password'"
+              maxlength="32"
+              placeholder="6~32 位密码"
+              @keyup.enter="submitAuth"
+            />
+            <button
+              type="button"
+              class="pwd-eye"
+              :title="authPwdVisible ? '隐藏密码' : '显示密码'"
+              :aria-label="authPwdVisible ? '隐藏密码' : '显示密码'"
+              @click="authPwdVisible = !authPwdVisible"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+                <circle cx="12" cy="12" r="2.8" />
+                <path v-if="!authPwdVisible" d="M4 4l16 16" />
+              </svg>
+            </button>
+          </div>
+        </div>
         <p v-if="authError" class="auth-error">{{ authError }}</p>
         <button
           type="button"
@@ -461,8 +665,62 @@ async function confirmImportBackup() {
             <button type="button" class="link-btn" @click="switchAuth('register')">立即注册</button>
           </template>
         </div>
+      </div>
+    </div>
+
+    <div v-if="pwdOpen" class="auth-mask" @click.self="pwdOpen = false">
+      <div class="auth-card">
+        <h3>修改密码</h3>
+        <div class="afield">
+          <span>新密码</span>
+          <div class="pwd-wrap">
+            <input
+              v-model="pwdNew"
+              class="ainput"
+              :type="pwdVisible ? 'text' : 'password'"
+              maxlength="32"
+              placeholder="6~32 位新密码"
+              @keyup.enter="submitChangePassword"
+            />
+            <button
+              type="button"
+              class="pwd-eye"
+              :title="pwdVisible ? '隐藏密码' : '显示密码'"
+              :aria-label="pwdVisible ? '隐藏密码' : '显示密码'"
+              @click="pwdVisible = !pwdVisible"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+                <circle cx="12" cy="12" r="2.8" />
+                <path v-if="!pwdVisible" d="M4 4l16 16" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <p v-if="pwdError" class="auth-error">{{ pwdError }}</p>
+        <button
+          type="button"
+          class="pill mint auth-submit"
+          :disabled="pwdBusy"
+          @click="submitChangePassword"
+        >
+          确认修改
+        </button>
+        <div class="auth-switch">
+          <button type="button" class="link-btn" @click="pwdOpen = false">取消</button>
+        </div>
         <p class="hint">
-          云端同步还在打磨中，暂时开不了哦～账号密码仅保存在本机。
+          当前账号：{{ maskPhone(account.phone) }}，修改后下次登录请用新密码
         </p>
       </div>
     </div>
@@ -554,6 +812,41 @@ h3 {
   align-items: center;
   gap: 8px;
 }
+.sync-row {
+  border-bottom: none;
+}
+.sync-status {
+  margin: -2px 0 8px;
+  padding: 0 0 8px;
+  border-bottom: 1px dashed #f3eee4;
+}
+.sync-status-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sync-state-text {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+  word-break: break-all;
+}
+.sync-now-btn {
+  flex: none;
+  padding: 3px 10px;
+  font-size: 11px;
+}
+.sync-sub {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #c0baad;
+  word-break: break-all;
+}
+.sync-conflicts {
+  color: #c46a6a;
+  cursor: help;
+}
 .link-btn {
   border: none;
   background: transparent;
@@ -609,6 +902,58 @@ h3 {
 }
 .ainput:focus {
   border-color: var(--mint-deep);
+}
+.pwd-wrap {
+  position: relative;
+}
+.pwd-wrap .ainput {
+  padding-right: 34px;
+}
+.pwd-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #a8a396;
+  cursor: pointer;
+}
+.pwd-eye:hover {
+  color: #6b675c;
+}
+.pwd-show {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pwd-show-text {
+  font-size: 12px;
+  color: #5b584f;
+  max-width: 150px;
+  text-align: right;
+  word-break: break-all;
+  line-height: 1.4;
+}
+.pwd-show-text.masked {
+  letter-spacing: 1px;
+  color: #8c877a;
+}
+.pwd-empty {
+  color: #b3aea1;
+}
+.pwd-eye-btn {
+  position: static;
+  transform: none;
+  width: 22px;
+  height: 22px;
 }
 .auth-error {
   color: #c46a6a;

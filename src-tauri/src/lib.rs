@@ -9,11 +9,14 @@ pub mod backup;
 pub mod commands;
 pub mod db;
 pub mod entries;
+pub mod http;
 pub mod model;
 pub mod profile;
 pub mod reminders;
 pub mod settings;
 pub mod shortcuts;
+pub mod sync;
+pub mod sync_worker;
 pub mod tray;
 pub mod widget;
 
@@ -206,6 +209,10 @@ pub fn run() {
                 let handle = app.handle().clone();
                 let win = w.clone();
                 w.on_window_event(move |event| {
+                    // 主窗口重新获得焦点时补一轮同步，尽快拉取其他设备的改动
+                    if let WindowEvent::Focused(true) = event {
+                        sync_worker::notify();
+                    }
                     if let WindowEvent::CloseRequested { api, .. } = event {
                         let quitting = handle
                             .state::<tray::AppLifecycle>()
@@ -249,6 +256,8 @@ pub fn run() {
             reminders::ensure_popup_window(app.handle());
             let handle = app.handle().clone();
             std::thread::spawn(move || reminders::start_scanner(handle));
+            sync_worker::start(app.handle().clone());
+            sync_worker::notify();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -273,8 +282,12 @@ pub fn run() {
             commands::account_state,
             commands::account_register,
             commands::account_login,
+            commands::account_change_password,
+            commands::account_saved_password,
             commands::account_logout,
             commands::sync_set_enabled,
+            commands::sync_state,
+            commands::sync_now,
             commands::tray_summary,
             commands::tray_action,
             commands::reminder_current,

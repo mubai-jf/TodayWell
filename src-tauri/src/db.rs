@@ -22,13 +22,25 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX idx_entries_reminder ON entries(reminder_at, reminder_fired);
     CREATE INDEX idx_entries_xp ON entries(xp_awarded_at);
     CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
-    // v2：本地账号
+    // v2：本地账号（已由云端账号取代，保留表结构兼容旧库）
     "CREATE TABLE accounts (
         phone TEXT PRIMARY KEY,
         password_hash TEXT NOT NULL,
         salt TEXT NOT NULL,
         created_at INTEGER NOT NULL
     );",
+    // v3：云端同步——base_rev 上次对齐的服务端版本号；dirty=1 表示本地有未推送改动；conflicts 为冲突副本
+    "ALTER TABLE entries ADD COLUMN base_rev INTEGER;
+    ALTER TABLE entries ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+    CREATE TABLE conflicts (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK(kind IN ('entry','profile')),
+        local_json TEXT NOT NULL,
+        server_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    INSERT INTO settings(key, value) VALUES ('profile_dirty', 'true')
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
 ];
 
 pub fn open_database(path: &Path) -> rusqlite::Result<Connection> {

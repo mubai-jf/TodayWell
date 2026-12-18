@@ -77,7 +77,7 @@ pub fn scan_once(conn: &Connection, now_ms: i64) -> Result<Vec<Entry>, String> {
     let due = compute_due(all, now_ms);
     for e in &due {
         conn.execute(
-            "UPDATE entries SET reminder_fired = 1 WHERE id = ?1",
+            "UPDATE entries SET reminder_fired = 1, dirty = 1 WHERE id = ?1",
             params![e.id],
         )
         .map_err(|err| err.to_string())?;

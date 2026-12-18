@@ -84,6 +84,7 @@ pub fn entries_create(
     drop(conn);
     crate::reminders::wake();
     crate::tray::refresh_tray(&app);
+    crate::sync_worker::notify();
     let _ = app.emit("entries:changed", ());
     emit_profile(&app, profile_state, leveled_up);
     Ok(entry)
@@ -101,6 +102,7 @@ pub fn entries_update(
     drop(conn);
     crate::reminders::wake();
     crate::tray::refresh_tray(&app);
+    crate::sync_worker::notify();
     let _ = app.emit("entries:changed", ());
     Ok(entry)
 }
@@ -112,6 +114,7 @@ pub fn entries_remove(app: AppHandle, state: State<'_, AppState>, id: String) ->
     drop(conn);
     crate::reminders::wake();
     crate::tray::refresh_tray(&app);
+    crate::sync_worker::notify();
     let _ = app.emit("entries:changed", ());
     Ok(())
 }
@@ -134,6 +137,7 @@ pub fn entries_set_done(
     drop(conn);
     crate::reminders::wake();
     crate::tray::refresh_tray(&app);
+    crate::sync_worker::notify();
     let _ = app.emit("entries:changed", ());
     if let Some((profile_state, leveled_up, _quota)) = profile_update {
         emit_profile(&app, profile_state, leveled_up);
@@ -222,6 +226,7 @@ pub async fn backup_import(app: AppHandle, state: State<'_, AppState>) -> Result
     let _ = app.emit("profile:changed", profile_state);
     crate::tray::refresh_tray(&app);
     crate::reminders::wake();
+    crate::sync_worker::notify();
     Ok(serde_json::json!({
         "canceled": false,
         "created": result.created,
@@ -245,6 +250,7 @@ pub fn profile_set_title(
     let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
     let state_after = profile::select_title(&conn, &title_id, now_ms())?;
     drop(conn);
+    crate::sync_worker::notify();
     let _ = app.emit("profile:changed", state_after.clone());
     Ok(state_after)
 }
@@ -290,30 +296,89 @@ pub fn account_state(state: State<'_, AppState>) -> Result<AccountState, String>
     crate::account::get_state(&conn)
 }
 
+fn server_config(state: &State<'_, AppState>) -> Result<(String, String), String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    Ok((
+        crate::http::server_url(&conn)?,
+        crate::http::tenant_id(&conn)?,
+    ))
+}
+
 #[tauri::command]
-pub fn account_register(
+pub async fn account_register(
     state: State<'_, AppState>,
     phone: String,
     password: String,
 ) -> Result<AccountState, String> {
-    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
-    crate::account::register(&conn, &phone, &password, now_ms())
+    let (base, tenant) = server_config(&state)?;
+    let phone = phone.trim().to_string();
+    // 网络请求期间不持有数据库锁
+    let token = crate::account::register_request(&base, &tenant, &phone, &password)?;
+    let state_after = {
+        let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+        crate::account::store_session(&conn, &phone, &token, &password)?
+    };
+    crate::sync_worker::notify();
+    Ok(state_after)
 }
 
 #[tauri::command]
-pub fn account_login(
+pub async fn account_login(
     state: State<'_, AppState>,
     phone: String,
     password: String,
 ) -> Result<AccountState, String> {
-    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
-    crate::account::login(&conn, &phone, &password)
+    let (base, tenant) = server_config(&state)?;
+    let phone = phone.trim().to_string();
+    let token = crate::account::login_request(&base, &tenant, &phone, &password)?;
+    let state_after = {
+        let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+        crate::account::store_session(&conn, &phone, &token, &password)?
+    };
+    crate::sync_worker::notify();
+    Ok(state_after)
 }
 
 #[tauri::command]
-pub fn account_logout(state: State<'_, AppState>) -> Result<AccountState, String> {
+pub async fn account_change_password(
+    state: State<'_, AppState>,
+    password: String,
+) -> Result<(), String> {
+    let (base, tenant, token) = {
+        let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+        (
+            crate::http::server_url(&conn)?,
+            crate::http::tenant_id(&conn)?,
+            crate::account::token(&conn)?,
+        )
+    };
+    // 网络请求期间不持有数据库锁
+    crate::account::change_password_request(&base, &tenant, token.as_deref(), &password)?;
+    // 修改成功后同步更新本地记下的密码，设置页「密码」行可直接看到新密码
     let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
-    crate::account::logout(&conn)
+    crate::account::set_saved_password(&conn, &password)
+}
+
+#[tauri::command]
+pub fn account_saved_password(state: State<'_, AppState>) -> Result<String, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    crate::account::saved_password(&conn)
+}
+
+#[tauri::command]
+pub async fn account_logout(state: State<'_, AppState>) -> Result<AccountState, String> {
+    let (base, tenant, token) = {
+        let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+        (
+            crate::http::server_url(&conn)?,
+            crate::http::tenant_id(&conn)?,
+            crate::account::token(&conn)?,
+        )
+    };
+    // 尽力通知服务端吊销令牌，网络失败不阻塞本地退出
+    crate::account::logout_request(&base, &tenant, token.as_deref());
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    crate::account::clear_session(&conn)
 }
 
 #[tauri::command]
@@ -322,7 +387,23 @@ pub fn sync_set_enabled(
     enabled: bool,
 ) -> Result<AccountState, String> {
     let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
-    crate::account::set_sync_enabled(&conn, enabled)
+    let state_after = crate::account::set_sync_enabled(&conn, enabled)?;
+    drop(conn);
+    if enabled {
+        crate::sync_worker::notify();
+    }
+    Ok(state_after)
+}
+
+#[tauri::command]
+pub fn sync_state(state: State<'_, AppState>) -> Result<SyncState, String> {
+    let conn = state.db.lock().map_err(|_| "DB_LOCKED".to_string())?;
+    crate::sync_worker::get_state(&conn)
+}
+
+#[tauri::command]
+pub async fn sync_now(app: AppHandle) -> Result<SyncState, String> {
+    crate::sync_worker::sync_now_impl(&app)
 }
 
 

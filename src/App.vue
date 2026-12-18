@@ -4,7 +4,7 @@ import { useEntriesStore } from './stores/entries'
 import { useProfileStore } from './stores/profile'
 import { todayStr } from './lib/date'
 import { dailyQuote } from './lib/quotes'
-import { loadAccountState } from './lib/account'
+import { accountState, loadAccountState } from './lib/account'
 import { api } from './api'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -219,6 +219,31 @@ async function openSettings() {
   showSettings.value = true
 }
 
+const syncBusy = ref(false)
+const syncToast = ref('')
+let syncToastTimer: number | undefined
+
+function showSyncError(text: string) {
+  syncToast.value = `同步失败：${text}`
+  if (syncToastTimer !== undefined) window.clearTimeout(syncToastTimer)
+  syncToastTimer = window.setTimeout(() => {
+    syncToast.value = ''
+  }, 3000)
+}
+
+async function refreshFromCloud() {
+  if (syncBusy.value) return
+  syncBusy.value = true
+  try {
+    const state = await api.sync.now()
+    if (state.last_error) showSyncError(state.last_error)
+  } catch (e) {
+    showSyncError(String(e))
+  } finally {
+    syncBusy.value = false
+  }
+}
+
 onMounted(() => {
   void store.init()
   void profileStore.init()
@@ -250,6 +275,7 @@ onUnmounted(() => {
   if (quoteTimer !== undefined) window.clearInterval(quoteTimer)
   if (overdueTimer !== undefined) window.clearInterval(overdueTimer)
   if (toastTimer !== undefined) window.clearTimeout(toastTimer)
+  if (syncToastTimer !== undefined) window.clearTimeout(syncToastTimer)
   if (yearRaf) cancelAnimationFrame(yearRaf)
   window.removeEventListener('resize', onWindowResize)
   window.removeEventListener('pointermove', onResizeMove)
@@ -364,7 +390,36 @@ onUnmounted(() => {
         <button class="navbtn" title="下个月" @click="store.nextMonth()">›</button>
         <button class="pill mint" @click="store.goToday()">回到今天</button>
       </div>
-      <button class="gear" title="设置" @click="openSettings">⚙</button>
+      <div class="topbar-right">
+        <button
+          v-if="accountState.logged_in && accountState.sync_enabled"
+          type="button"
+          class="gear refresh-btn"
+          :class="{ spinning: syncBusy }"
+          :disabled="syncBusy"
+          :title="syncBusy ? '正在同步…' : '刷新'"
+          aria-label="刷新"
+          @click="refreshFromCloud"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+            <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+            <path d="M8 16H3v5" />
+          </svg>
+        </button>
+        <button class="gear" title="设置" @click="openSettings">⚙</button>
+      </div>
     </header>
 
     <main class="content">
@@ -395,6 +450,10 @@ onUnmounted(() => {
 
     <TitlePanel v-if="showTitles" @close="showTitles = false" />
     <SettingsPanel v-if="showSettings" @close="showSettings = false" />
+
+    <Transition name="pop">
+      <div v-if="syncToast" class="sync-toast">{{ syncToast }}</div>
+    </Transition>
 
     <Transition name="pop">
       <div v-if="profileStore.levelUpToast" class="levelup-toast">
@@ -665,6 +724,45 @@ onUnmounted(() => {
   background: var(--mint);
   color: var(--mint-ink);
   font-weight: 700;
+}
+.topbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: end;
+}
+.refresh-btn {
+  padding: 0;
+}
+.refresh-btn:disabled {
+  cursor: default;
+}
+.refresh-btn svg {
+  display: block;
+}
+.refresh-btn.spinning svg {
+  animation: refresh-spin 0.9s linear infinite;
+}
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sync-toast {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 72%;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 18px;
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  color: var(--pink-ink);
+  text-align: center;
+  z-index: 70;
 }
 .levelup-toast {
   position: fixed;

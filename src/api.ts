@@ -8,6 +8,7 @@ import type {
   Title,
   ImportResult,
   AccountState,
+  SyncState,
   TraySummary,
 } from './types'
 
@@ -91,9 +92,17 @@ export const api = {
       invoke<AccountState>('account_register', { phone, password }),
     login: (phone: string, password: string) =>
       invoke<AccountState>('account_login', { phone, password }),
+    changePassword: (password: string) =>
+      invoke<null>('account_change_password', { password }),
+    savedPassword: () => invoke<string>('account_saved_password'),
     logout: () => invoke<AccountState>('account_logout'),
     setSyncEnabled: (enabled: boolean) =>
       invoke<AccountState>('sync_set_enabled', { enabled }),
+  },
+  sync: {
+    state: () => invoke<SyncState>('sync_state'),
+    now: () => invoke<SyncState>('sync_now'),
+    onChanged: (cb: () => void): Promise<UnlistenFn> => listen('sync:changed', () => cb()),
   },
   reminders: {
     current: () => invoke<ReminderFiredPayload>('reminder_current'),

@@ -22,7 +22,7 @@ fn is_valid_time(time: &str) -> bool {
     hh < 24 && mm < 60
 }
 
-fn row_to_entry(row: &rusqlite::Row) -> rusqlite::Result<Entry> {
+pub(crate) fn row_to_entry(row: &rusqlite::Row) -> rusqlite::Result<Entry> {
     Ok(Entry {
         id: row.get(0)?,
         kind: row.get(1)?,
@@ -40,7 +40,7 @@ fn row_to_entry(row: &rusqlite::Row) -> rusqlite::Result<Entry> {
     })
 }
 
-const SELECT_COLS: &str = "id, kind, date, time, title, content, reminder_at, reminder_fired, done_at, xp_awarded_at, deleted_at, created_at, updated_at";
+pub(crate) const SELECT_COLS: &str = "id, kind, date, time, title, content, reminder_at, reminder_fired, done_at, xp_awarded_at, deleted_at, created_at, updated_at";
 
 fn get_active(conn: &Connection, id: &str) -> Result<Option<Entry>, String> {
     conn.query_row(
@@ -241,7 +241,7 @@ pub fn update(
         None => current.done_at,
     };
     conn.execute(
-        "UPDATE entries SET date = ?2, time = ?3, title = ?4, content = ?5, reminder_at = ?6, reminder_fired = ?7, done_at = ?8, updated_at = ?9 WHERE id = ?1",
+        "UPDATE entries SET date = ?2, time = ?3, title = ?4, content = ?5, reminder_at = ?6, reminder_fired = ?7, done_at = ?8, updated_at = ?9, dirty = 1 WHERE id = ?1",
         params![id, date, time, title, content, reminder_at, reminder_fired, done_at, now_ms],
     )
     .map_err(|e| e.to_string())?;
@@ -251,7 +251,7 @@ pub fn update(
 pub fn remove(conn: &Connection, id: &str, now_ms: i64) -> Result<(), String> {
     let changed = conn
         .execute(
-            "UPDATE entries SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            "UPDATE entries SET deleted_at = ?2, updated_at = ?2, dirty = 1 WHERE id = ?1 AND deleted_at IS NULL",
             params![id, now_ms],
         )
         .map_err(|e| e.to_string())?;
@@ -268,7 +268,7 @@ pub fn set_done(conn: &Connection, id: &str, done: bool, now_ms: i64) -> Result<
     }
     let done_at: Option<i64> = if done { Some(now_ms) } else { None };
     conn.execute(
-        "UPDATE entries SET done_at = ?2, updated_at = ?3 WHERE id = ?1",
+        "UPDATE entries SET done_at = ?2, updated_at = ?3, dirty = 1 WHERE id = ?1",
         params![id, done_at, now_ms],
     )
     .map_err(|e| e.to_string())?;
@@ -278,7 +278,7 @@ pub fn set_done(conn: &Connection, id: &str, done: bool, now_ms: i64) -> Result<
 pub fn claim_todo_xp(conn: &Connection, id: &str, awarded_at: i64) -> Result<bool, String> {
     let changed = conn
         .execute(
-            "UPDATE entries SET xp_awarded_at = ?2 WHERE id = ?1 AND kind = 'todo' AND xp_awarded_at IS NULL",
+            "UPDATE entries SET xp_awarded_at = ?2, dirty = 1 WHERE id = ?1 AND kind = 'todo' AND xp_awarded_at IS NULL",
             params![id, awarded_at],
         )
         .map_err(|e| e.to_string())?;
@@ -359,7 +359,7 @@ pub fn upsert_from_backup(conn: &Connection, e: Entry) -> Result<&'static str, S
                 || e.updated_at > local.updated_at =>
         {
             conn.execute(
-                "UPDATE entries SET date = ?2, time = ?3, title = ?4, content = ?5, reminder_at = ?6, reminder_fired = ?7, done_at = ?8, xp_awarded_at = ?9, deleted_at = ?10, updated_at = ?11 WHERE id = ?1",
+                "UPDATE entries SET date = ?2, time = ?3, title = ?4, content = ?5, reminder_at = ?6, reminder_fired = ?7, done_at = ?8, xp_awarded_at = ?9, deleted_at = ?10, updated_at = ?11, dirty = 1 WHERE id = ?1",
                 params![
                     e.id, e.date, e.time, e.title, e.content, e.reminder_at,
                     e.reminder_fired, e.done_at, e.xp_awarded_at, e.deleted_at, e.updated_at

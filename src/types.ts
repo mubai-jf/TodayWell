@@ -73,6 +73,15 @@ export interface AccountState {
   sync_enabled: boolean
 }
 
+export interface SyncState {
+  enabled: boolean
+  syncing: boolean
+  last_sync_at: number | null
+  last_error: string
+  conflicts: number
+  server_url: string
+}
+
 export interface TraySummary {
   todo_done: number
   todo_total: number

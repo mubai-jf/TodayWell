@@ -32,6 +32,8 @@ pub fn set_accessory_policy(app: &AppHandle) {
 }
 
 pub fn show_main(app: &AppHandle) {
+    // 主窗口被唤出（托盘、托盘菜单、快捷方式、单实例、挂件跳转）时补一轮同步，尽快拉取其他设备的改动
+    crate::sync_worker::notify();
     set_regular_policy(app);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();

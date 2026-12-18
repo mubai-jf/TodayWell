@@ -123,6 +123,11 @@ pub fn get_state(conn: &Connection, now_ms: i64) -> Result<ProfileState, String>
     })
 }
 
+/// 标记本地档案（经验 / 称号 / 每日加分日期）有未推送改动，等待下一次同步。
+pub fn mark_dirty(conn: &Connection) -> Result<(), String> {
+    settings::set_bool(conn, "profile_dirty", true)
+}
+
 pub fn select_title(conn: &Connection, title_id: &str, now_ms: i64) -> Result<ProfileState, String> {
     let def = TITLES
         .iter()
@@ -134,6 +139,7 @@ pub fn select_title(conn: &Connection, title_id: &str, now_ms: i64) -> Result<Pr
         return Err("TITLE_LOCKED".into());
     }
     settings::set_string(conn, "selected_title", title_id)?;
+    mark_dirty(conn)?;
     get_state(conn, now_ms)
 }
 
@@ -150,6 +156,7 @@ pub fn on_record_created(
     let xp_after = xp_before + XP_DAILY_RECORD;
     settings::set_i64(conn, "xp", xp_after)?;
     settings::set_string(conn, "last_record_bonus_date", today)?;
+    mark_dirty(conn)?;
     let state = get_state(conn, now_ms)?;
     let leveled_up = state.level > level_for_xp(xp_before);
     Ok((state, leveled_up))
@@ -169,6 +176,7 @@ pub fn on_todo_done(
         let xp_before = settings::get_i64(conn, "xp", 0)?;
         let xp_after = xp_before + XP_TODO_DONE;
         settings::set_i64(conn, "xp", xp_after)?;
+        mark_dirty(conn)?;
         let state = get_state(conn, now_ms)?;
         let leveled_up = state.level > level_for_xp(xp_before);
         Ok((state, leveled_up, false))
